@@ -32,7 +32,7 @@ or a backtest does not establish production trading readiness.
   data limitations.
 - The baseline `main` branch CI run reported 17 mypy errors and two failing tests. The hardening branch contains fixes and deterministic tests, but its latest Actions run must pass before those fixes are accepted.
 - The current branch has added cookie-based login and operator authorization. Private WebSocket channels remain disabled until their events can be scoped to individual users.
-- The frontend dependency audit still has critical/high findings; dependency remediation is not complete.
+- The frontend lockfile has been refreshed with patched Next.js 16.5.1 and transitive dependencies. The generated audit shows 0 high/critical and 18 moderate findings, primarily in the Jest/glob chain; regular Frontend CI must still verify the committed lockfile.
 
 ### Research evidence
 
