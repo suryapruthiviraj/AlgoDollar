@@ -6,7 +6,7 @@
 > Trading involves substantial risk of loss of capital. No guarantee of profit is expressed or
 > implied. Past performance does not guarantee future results. Always consult a qualified
 > financial advisor before making investment decisions. Paper trading mode is the default and
-> the recommended starting point — live trading requires explicit manual opt-in.
+> the recommended starting point — live trading is currently blocked and not approved.
 
 ---
 
