@@ -6,7 +6,7 @@ import { KillSwitch } from '@/components/common/KillSwitch';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { settingsApi } from '@/lib/api';
 import { clsx } from 'clsx';
-import { Settings, ChevronDown, ChevronUp, AlertTriangle, Save } from 'lucide-react';
+import { Settings, ChevronDown, ChevronUp, Save } from 'lucide-react';
 import type { UserSettings } from '@/types';
 
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
