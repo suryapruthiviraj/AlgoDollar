@@ -24,10 +24,17 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
       setShowModal(false);
       setConfirmText('');
     },
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+      queryClient.invalidateQueries({ queryKey: ['system-health'] });
+    },
   });
 
   const isLive = tradingMode === 'LIVE';
-  const requiresConfirm = isLive && !isActive;
+  // Releasing the kill switch resumes the possibility of order submission,
+  // so it always requires explicit typed confirmation. Live activation would
+  // also require confirmation if that mode is ever made available.
+  const requiresConfirm = isActive || isLive;
   const canActivate = !requiresConfirm || confirmText === 'CONFIRM';
 
   return (
@@ -39,8 +46,8 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
             <p className="text-sm font-semibold text-text-primary">Emergency Kill Switch</p>
             <p className="text-xs text-muted">
               {isActive
-                ? 'Trading is halted. All pending orders cancelled.'
-                : 'Activating will stop all trading and cancel pending orders.'}
+                ? 'The execution kill switch is active. New automated orders must be blocked.'
+                : 'Activating blocks new automated orders. Existing positions are not automatically closed.'}
             </p>
           </div>
           <div
@@ -70,6 +77,12 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
         </button>
       </div>
 
+      {toggle.isError && (
+        <p role="alert" className="text-xs text-loss">
+          Kill switch request failed. The server did not confirm the change; treat the execution state as unknown.
+        </p>
+      )}
+
       {/* Confirmation Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
@@ -84,7 +97,7 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
                   <h3 className="font-semibold text-text-primary">
                     {isActive ? 'Deactivate Kill Switch?' : 'Activate Kill Switch?'}
                   </h3>
-                  <p className="text-xs text-muted">This action affects live trading</p>
+                  <p className="text-xs text-muted">This control blocks automated execution. It does not close existing positions.</p>
                 </div>
               </div>
               <button
@@ -98,9 +111,9 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
             {/* Body */}
             <div className="bg-loss/10 border border-loss/20 rounded-lg p-3 mb-4">
               <ul className="text-sm text-text-secondary space-y-1">
-                <li>• All active strategies will be halted immediately</li>
-                <li>• All pending orders will be cancelled</li>
-                <li>• No new signals will be processed</li>
+                <li>• New automated orders will be blocked by execution safety gates</li>
+                <li>• Pending orders are not automatically cancelled by this control</li>
+                <li>• Signals may still be generated, but order submission must be refused</li>
                 <li>• Open positions will NOT be automatically closed</li>
               </ul>
             </div>
@@ -109,7 +122,7 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
             {requiresConfirm && (
               <div className="mb-4">
                 <p className="text-xs text-muted mb-2">
-                  Type <span className="font-mono font-bold text-text-primary">CONFIRM</span> to activate:
+                  Type <span className="font-mono font-bold text-text-primary">CONFIRM</span> to {isActive ? 'deactivate' : 'activate'}:
                 </p>
                 <input
                   type="text"

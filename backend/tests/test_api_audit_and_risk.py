@@ -191,7 +191,18 @@ class TestAuditEndpoint:
             return await real(**kw)
 
         monkeypatch.setattr(runtime_mod, "build_production_stack", build)
+
+        # This endpoint test focuses on audit payloads, not credential parsing.
+        # Authentication and operator authorization are covered independently
+        # in test_auth_cookie.py and test_operator_authorization.py.
+        from types import SimpleNamespace
+
+        from app.core.config import settings
+        from app.core.security import get_current_user
+
+        monkeypatch.setattr(settings, "operator_user_id", 1)
         app = create_app()
+        app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=1)
         return app, httpx
 
     async def test_it_returns_rejections_with_reasons(

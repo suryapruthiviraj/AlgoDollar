@@ -240,6 +240,35 @@ hcloud server describe algodollar-prod | grep "Public Net"
 
 ## 4. Environment Security
 
+### Operator account bootstrap and login
+
+The application does not expose public registration. Create the operator account
+from a trusted deployment shell after applying database migrations:
+
+```bash
+# From the repository root:
+alembic -c backend/alembic.ini upgrade head
+
+# Load the deployment environment, but temporarily use development mode so
+# bootstrap can run before OPERATOR_USER_ID has been assigned.
+set -a
+source .env
+set +a
+cd backend
+APP_ENV=development TRADING_MODE=paper python -m scripts.create_operator
+```
+
+The script prints the new database user ID. Set that value as
+`OPERATOR_USER_ID` in the backend environment, then restart the backend.
+This ID is required for global audit access, detailed operational health and
+kill-switch release. Any authenticated user can activate the kill switch;
+only the configured operator can release it.
+
+Sign in through the frontend at `/login`. The server sets an HttpOnly,
+SameSite=Strict session cookie; the browser does not store the session token in
+localStorage. Use HTTPS in deployed environments so the cookie's Secure flag
+is enabled (`APP_ENV=paper|staging|live`). Keep CORS origins explicit.
+
 ### Required Security Practices
 
 1. **Never commit secrets**:
@@ -262,7 +291,7 @@ hcloud server describe algodollar-prod | grep "Public Net"
    - Enable Redis AUTH: `REDIS_URL=redis://:your_redis_password@host:6379/0`
 
 5. **API keys rotation**:
-   - Rotate `ZERODHA_API_SECRET` immediately if ever exposed
+   - Rotate `KITE_API_SECRET` immediately if ever exposed
    - Rotate `SECRET_KEY` requires re-login for all active users
    - Document when each key was last rotated
 
@@ -335,7 +364,7 @@ systemctl start algodollar-api algodollar-worker algodollar-beat
 
 ```bash
 # API health check
-curl -s http://localhost:8000/health
+curl -s http://localhost:8000/api/v1/health
 # Expected: {"status": "healthy", "db": "ok", "redis": "ok"}
 
 # Set up monitoring ping (e.g., Uptime Robot or Better Uptime)
@@ -465,71 +494,49 @@ journalctl -u algodollar-api -n 50 --no-pager
 
 ## 8. Live Trading Gates
 
-> **NEVER enable live trading automatically during deployment.**
+> **LIVE TRADING IS BLOCKED.** The repository does not have a verified
+> end-to-end live broker session, production market-data pipeline, validated
+> strategy or independent operational/compliance approval. Do not configure
+> `TRADING_MODE=live`, do not add a made-up `LIVE_TRADING_ENABLED` flag, and
+> do not bypass eligibility checks.
 
-Live trading requires ALL of the following conditions to be met simultaneously:
+The current release target is real-data paper trading. The Kite adapter's
+presence is not evidence of a working broker session. The interactive Kite
+login callback and live ticker lifecycle are not yet integrated.
 
-### Required Configuration
+### Operator controls
 
-```env
-# Both of these must be explicitly set to enable live trading
-TRADING_MODE=live
-LIVE_TRADING_ENABLED=true
+- Set a unique `SECRET_KEY` and `OPERATOR_USER_ID` for deployed paper mode.
+- Create the operator account through the trusted-shell bootstrap procedure in
+  Section 4.
+- The operator can inspect audit and detailed health endpoints.
+- Authenticated users can activate the kill switch; only the configured
+  operator can release it.
+- The kill switch blocks new automated submissions. It does not cancel pending
+  broker orders or close existing positions.
 
-# Valid Zerodha credentials (not test values)
-ZERODHA_API_KEY=<real_api_key>
-ZERODHA_API_SECRET=<real_api_secret>
-```
+### Required evidence before any future live review
 
-### Required Runtime State
+- Verified broker-approved session and static egress IP.
+- Real-data paper campaign with feed-gap and reconnect evidence.
+- Independent strategy validation including costs, slippage, liquidity and
+  adverse regimes.
+- End-to-end order lifecycle, reconciliation, kill-switch and restart tests.
+- Monitoring, incident response, backup/restore and rollback drills.
+- Current broker, exchange and regulatory/compliance review.
+- Explicit independent human approval.
 
-1. **Valid access token**: A fresh Kite Connect access token must exist in Redis.
-   The system will NOT start live trading without one.
+None of these requirements is waived by a passing build or successful deploy.
 
-2. **Kill switch is OFF**: `KILL_SWITCH=false` and the kill switch is not active
-   in the database.
+### Emergency procedures
 
-3. **Static IP confirmed**: API calls must originate from the whitelisted static IP.
+To halt new automated order submissions, sign in to the operator dashboard and
+activate the kill switch. Confirm the API reports it as active and verify the
+system health endpoint reports the store as readable. If the store is
+unavailable, treat the execution state as unknown and stop the service safely.
 
-4. **Risk limits set**: `MAX_PORTFOLIO_LOSS_PCT` and `MAX_SINGLE_POSITION_PCT` must
-   be explicitly configured (defaults are intentionally conservative).
-
-### Recommended Pre-Live Checklist
-
-```
-[ ] Paper trading has run for at least 30 trading days
-[ ] Backtest results reviewed and understood (including OOS performance)
-[ ] Walk-forward validation shows consistent positive results
-[ ] Cost model validated against actual Zerodha brokerage statements
-[ ] Risk limits set to conservative values (e.g., 10% max drawdown to start)
-[ ] Kill switch tested: verify it blocks orders when activated
-[ ] Daily token refresh tested: automated login working reliably
-[ ] Static IP confirmed: Kite Connect API calls succeed from production IP
-[ ] Alert webhook tested: kill switch alert reaches notification channel
-[ ] Backup and restore tested: database can be restored from backup
-[ ] Emergency contact: know how to manually square off all positions via Zerodha Console
-```
-
-### Emergency Procedures
-
-**To immediately halt all trading**:
-
-```bash
-# Option 1: API call
-curl -X POST http://localhost:8000/api/v1/risk/kill-switch/activate \
-  -H "Authorization: Bearer your_admin_token"
-
-# Option 2: Environment variable (requires service restart)
-echo "KILL_SWITCH=true" >> /opt/algodollar/.env
-systemctl restart algodollar-api algodollar-worker algodollar-beat
-
-# Option 3: If all else fails — manual square off via Zerodha Console
-# Log in to zerodha.com -> Console -> Positions -> Exit all positions
-```
-
-**To re-enable trading after a halt**:
-- Identify and fix the cause of the halt
-- Review all positions and P&L
-- Update risk limits if necessary
-- Set `KILL_SWITCH=false` via API or environment variable
-- Verify the system is healthy before re-enabling
+The kill switch does not square off positions. Review open orders and positions
+directly in the broker console and take any necessary manual action there.
+Releasing the switch requires the configured operator account and typed
+confirmation; do so only after the incident is understood and the system has
+been independently checked.

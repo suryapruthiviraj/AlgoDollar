@@ -10,9 +10,8 @@ import structlog
 from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
 
 from app.api.routes import api_router
 from app.core.config import settings
@@ -23,13 +22,12 @@ from app.core.exceptions import (
     RiskLimitExceededError,
 )
 from app.core.logging import setup_logging
-from app.database.session import engine, migration_status, verify_schema
+from app.core.rate_limit import limiter
+from app.core.security import get_user_from_token
+from app.database.session import async_session_maker, engine, migration_status, verify_schema
 from app.realtime import ChannelHub, TickPublisher, websocket_endpoint
 
 logger = structlog.get_logger(__name__)
-
-# ── Rate limiter ───────────────────────────────────────────────────────────────
-limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
 
 
 # ── Realtime pub/sub hub ───────────────────────────────────────────────────────
@@ -80,6 +78,18 @@ async def _fetch_base_prices(
         used_fallback = True
         base[sym] = round(1000.0 + rng.uniform(-400.0, 900.0), 2)
     return base, used_fallback
+
+
+def _should_arm_paper_auto_trader(config: Any, app_state: Any) -> bool:
+    """Require every independent opt-in and paper-only runtime dependency."""
+    return bool(
+        config.auto_trade_enabled
+        and config.intraday_enabled
+        and config.tick_mode == "mock"
+        and not config.is_live_trading_enabled
+        and getattr(app_state, "execution_stack", None) is not None
+        and getattr(app_state, "execution_service", None) is not None
+    )
 
 
 # ── Lifespan ───────────────────────────────────────────────────────────────────
@@ -234,14 +244,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     app.state.tick_feed = None
     app.state.tick_aggregator = None
 
-    autotrade_armed = (
-        settings.auto_trade_enabled
-        and settings.intraday_enabled
-        and settings.tick_mode == "mock"
-        and not settings.is_live_trading_enabled
-        and getattr(app.state, "execution_stack", None) is not None
-        and getattr(app.state, "execution_service", None) is not None
-    )
+    autotrade_armed = _should_arm_paper_auto_trader(settings, app.state)
     if autotrade_armed:
         try:
             from app.broker.tickdata import (
@@ -368,9 +371,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # is not a safe place to still be trading.  Signalled cooperatively, then
     # forcibly cancelled if it does not stop promptly — the SL-M stops at the
     # broker confine the risk while we finish shutting down.
-    stop_event = getattr(app.state, "auto_trader_stop", None)
-    if stop_event is not None:
-        stop_event.set()
+    shutdown_stop_event = getattr(app.state, "auto_trader_stop", None)
+    if shutdown_stop_event is not None:
+        shutdown_stop_event.set()
         tasks = getattr(app.state, "auto_trader_tasks", []) or []
         if tasks:
             try:
@@ -542,11 +545,27 @@ def create_app() -> FastAPI:
 
     @app.websocket("/ws")
     async def websocket_portfolio(websocket: WebSocket) -> None:
-        # Channel-based pub/sub: subscribe to "ticks", "orders", "portfolio",
-        # "risk", "strategy", "audit" or "system", and published frames arrive
-        # tagged {"type": <channel>, ...}. See app/realtime/ws.py for the
-        # client<->server message contract.
-        await websocket_endpoint(websocket, hub)
+        # Browser WebSockets cannot set arbitrary Authorization headers; the
+        # HttpOnly session cookie is attached automatically by the browser.
+        token = websocket.cookies.get("algodollar_session")
+        if not token:
+            await websocket.close(code=4401, reason="Authentication required")
+            return
+        try:
+            async with async_session_maker() as session:
+                await get_user_from_token(token, session)
+        except HTTPException:
+            await websocket.close(code=4401, reason="Invalid or expired session")
+            return
+
+        # Private channels remain disabled until publishers and subscriptions
+        # are account-scoped. Expose only market-wide ticks/bars and lifecycle
+        # status; portfolio, order, risk and audit data stay REST-only.
+        await websocket_endpoint(
+            websocket,
+            hub,
+            allowed_channels={"ticks", "bars", "system"},
+        )
 
     return app
 

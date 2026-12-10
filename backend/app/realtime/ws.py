@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Optional, Set
 
 from fastapi import WebSocket, WebSocketDisconnect
 
@@ -27,7 +27,12 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-async def websocket_endpoint(websocket: WebSocket, hub: Any) -> None:
+async def websocket_endpoint(
+    websocket: WebSocket,
+    hub: Any,
+    *,
+    allowed_channels: Optional[Set[str]] = None,
+) -> None:
     """
     Serve one WebSocket connection against a ``ChannelHub``.
 
@@ -52,8 +57,18 @@ async def websocket_endpoint(websocket: WebSocket, hub: Any) -> None:
             if msg_type == "ping":
                 await websocket.send_text(json.dumps({"type": "pong", "timestamp": _now()}))
             elif msg_type == "subscribe":
-                requested = msg.get("channels") or []
-                granted = hub.subscribe(websocket, requested)
+                raw_requested = msg.get("channels") or []
+                requested = (
+                    [channel for channel in raw_requested if isinstance(channel, str)]
+                    if isinstance(raw_requested, list)
+                    else []
+                )
+                permitted = (
+                    requested
+                    if allowed_channels is None
+                    else [channel for channel in requested if channel in allowed_channels]
+                )
+                granted = hub.subscribe(websocket, permitted)
                 await websocket.send_text(
                     json.dumps(
                         {

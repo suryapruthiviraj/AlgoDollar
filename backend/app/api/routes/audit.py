@@ -28,10 +28,11 @@ from pathlib import Path
 from typing import Any, Optional
 
 import structlog
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.core.config import settings
+from app.core.security import get_current_operator
 
 logger = structlog.get_logger(__name__)
 router = APIRouter()
@@ -345,6 +346,7 @@ def _records_from_disk(limit: int) -> Optional[list[dict]]:
 @router.get("", response_model=AuditResponse)
 async def get_audit(
     request: Request,
+    current_user=Depends(get_current_operator),
     limit: int = Query(50, ge=1, le=500),
     rejected_only: bool = Query(False),
     symbol: Optional[str] = Query(None),
@@ -397,7 +399,11 @@ async def get_audit(
 
 
 @router.get("/{audit_id}", response_model=AuditEntry)
-async def get_audit_entry(audit_id: str, request: Request) -> AuditEntry:
+async def get_audit_entry(
+    audit_id: str,
+    request: Request,
+    current_user=Depends(get_current_operator),
+) -> AuditEntry:
     """One decision in full, for drilling into a specific refusal."""
     records = _records_from_memory(request) or _records_from_disk(500) or []
     for r in records:

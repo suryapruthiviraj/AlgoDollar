@@ -1,4 +1,4 @@
-import axios, { AxiosInstance, InternalAxiosRequestConfig, AxiosResponse, AxiosError } from 'axios';
+import axios, { AxiosInstance, AxiosResponse, AxiosError } from 'axios';
 import type {
   EquityCurvePoint,
   PortfolioOverview,
@@ -31,34 +31,26 @@ import type {
 const api: AxiosInstance = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000',
   timeout: 30000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Auth token injection
-api.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('algodollar_token');
-      if (token && config.headers) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    }
-    return config;
-  },
-  (error: AxiosError) => Promise.reject(error),
-);
-
-// Response error handling
+// Browser authentication is carried by a server-set HttpOnly cookie. The
+// browser attaches it through withCredentials; JavaScript never reads or stores
+// the session token.
 api.interceptors.response.use(
   (response: AxiosResponse) => response,
   (error: AxiosError) => {
-    if (error.response?.status === 401) {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('algodollar_token');
-        window.location.href = '/login';
-      }
+    const url = error.config?.url ?? '';
+    if (
+      error.response?.status === 401 &&
+      !url.includes('/auth/token') &&
+      !url.includes('/auth/logout') &&
+      typeof window !== 'undefined'
+    ) {
+      window.location.href = '/login';
     }
     return Promise.reject(error);
   },
@@ -155,6 +147,23 @@ async function patch<T>(url: string, data?: unknown): Promise<T> {
   return unwrap<T>(res.data);
 }
 
+// ─── Authentication ────────────────────────────────────────────────────────────
+export const authApi = {
+  login: async (email: string, password: string) => {
+    const form = new URLSearchParams();
+    form.set('username', email);
+    form.set('password', password);
+    const response = await api.post('/api/v1/auth/token', form, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+    return unwrap<{ authenticated: boolean; expiresIn: number }>(response.data);
+  },
+  logout: async () => {
+    const response = await api.post('/api/v1/auth/logout');
+    return unwrap<{ authenticated: boolean; expiresIn: number }>(response.data);
+  },
+};
+
 // ─── Portfolio ────────────────────────────────────────────────────────────────
 export const portfolioApi = {
   getOverview: () => get<PortfolioOverview>('/api/v1/portfolio/overview'),
@@ -237,11 +246,97 @@ export interface CostModel {
   totalRoundTripBps: number;
 }
 
+type BackendUserSettings = {
+  userId: number;
+  monthlyCapital: number;
+  riskTolerance: 'low' | 'medium' | 'high';
+  maxDrawdownPct: number;
+  intradayEnabled: boolean;
+  swingEnabled: boolean;
+  longtermEnabled: boolean;
+  maxPositions: number;
+  maxSectorExposurePct: number;
+  maxSingleStockPct: number;
+  cashReservePct: number;
+  autoExecutionEnabled: boolean;
+  paperTradingMode: boolean;
+  killSwitchActive: boolean;
+  updatedAt: string;
+};
+
+const DEFAULT_RISK_LIMITS: UserSettings['riskLimits'] = {
+  maxPortfolioDrawdown: 15,
+  maxDailyLoss: 5000,
+  maxWeeklyLoss: 15000,
+  maxMonthlyLoss: 40000,
+  maxPositionSize: 10,
+  maxSectorConcentration: 25,
+  maxCorrelation: 0.8,
+  intradayMaxPositions: 3,
+  swingMaxPositions: 8,
+  longtermMaxPositions: 20,
+  rebalancingThreshold: 5,
+};
+
+function toUiSettings(raw: BackendUserSettings): UserSettings {
+  return {
+    // Live trading is deliberately not user-selectable. The runtime's trading
+    // mode is deployment configuration and is not changed by this endpoint.
+    tradingMode: 'PAPER',
+    monthlyCapital: raw.monthlyCapital,
+    riskTolerance: raw.riskTolerance.toUpperCase() as UserSettings['riskTolerance'],
+    strategies: {
+      intraday: raw.intradayEnabled,
+      swing: raw.swingEnabled,
+      longterm: raw.longtermEnabled,
+    },
+    autoExecution: raw.autoExecutionEnabled,
+    riskLimits: {
+      ...DEFAULT_RISK_LIMITS,
+      maxPortfolioDrawdown: raw.maxDrawdownPct * 100,
+      maxPositionSize: raw.maxSingleStockPct * 100,
+      maxSectorConcentration: raw.maxSectorExposurePct * 100,
+    },
+    sectorLimits: {},
+    rebalancingThreshold: DEFAULT_RISK_LIMITS.rebalancingThreshold,
+    notifications: {
+      riskAlerts: true,
+      tradeExecutions: true,
+      dailySummary: true,
+      weeklyReport: true,
+    },
+    killSwitchActive: raw.killSwitchActive,
+  };
+}
+
+function toBackendSettings(settings: Partial<UserSettings>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  if (settings.monthlyCapital !== undefined) payload.monthlyCapital = settings.monthlyCapital;
+  if (settings.riskTolerance !== undefined) payload.riskTolerance = settings.riskTolerance.toLowerCase();
+  if (settings.strategies?.intraday !== undefined) payload.intradayEnabled = settings.strategies.intraday;
+  if (settings.strategies?.swing !== undefined) payload.swingEnabled = settings.strategies.swing;
+  if (settings.strategies?.longterm !== undefined) payload.longtermEnabled = settings.strategies.longterm;
+  if (settings.autoExecution !== undefined) payload.autoExecutionEnabled = settings.autoExecution;
+  if (settings.riskLimits?.maxPortfolioDrawdown !== undefined) {
+    payload.maxDrawdownPct = settings.riskLimits.maxPortfolioDrawdown / 100;
+  }
+  if (settings.riskLimits?.maxPositionSize !== undefined) {
+    payload.maxSingleStockPct = settings.riskLimits.maxPositionSize / 100;
+  }
+  if (settings.riskLimits?.maxSectorConcentration !== undefined) {
+    payload.maxSectorExposurePct = settings.riskLimits.maxSectorConcentration / 100;
+  }
+  // Do not forward tradingMode, paperTradingMode, killSwitchActive or
+  // unsupported UI-only limits through the general settings endpoint.
+  return payload;
+}
+
 export const settingsApi = {
-  get: () => get<UserSettings>('/api/v1/settings'),
-  update: (settings: Partial<UserSettings>) => put<UserSettings>('/api/v1/settings', settings),
-  toggleKillSwitch: (active: boolean) =>
-    post<{ active: boolean }>('/api/v1/settings/kill-switch', { active }),
+  get: async () => toUiSettings(await get<BackendUserSettings>('/api/v1/settings')),
+  update: async (settings: Partial<UserSettings>) =>
+    toUiSettings(await put<BackendUserSettings>('/api/v1/settings', toBackendSettings(settings))),
+  toggleKillSwitch: (activate: boolean) =>
+    post<{ killSwitchActive: boolean; message: string }>('/api/v1/settings/kill-switch', { activate }),
   getCostModel: () => get<CostModel>('/api/v1/settings/cost-model'),
 };
 

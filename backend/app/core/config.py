@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -69,12 +69,36 @@ class Settings(BaseSettings):
     secret_key: str = "change-me-in-production-at-least-32-chars-long"
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24  # 24 hours
+    # Explicit operator identity for global audit access and kill-switch release.
+    # Set this to the ID printed by scripts.create_operator after provisioning.
+    operator_user_id: Optional[int] = None
 
     # ── CORS ──────────────────────────────────────────────────────────────────
     cors_origins: list[str] = [
         "http://localhost:3000",
         "http://localhost:5173",
     ]
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        """Never start a deployed environment with the example JWT signing key."""
+        deployed = self.app_env in {"paper", "staging", "live"} or self.trading_mode == "live"
+        if deployed:
+            normalized_secret = self.secret_key.strip().lower()
+            is_placeholder = (
+                normalized_secret.startswith(("change", "your_", "replace_", "example_"))
+                or normalized_secret == "change-me-in-production-at-least-32-chars-long"
+            )
+            if is_placeholder or len(self.secret_key.encode("utf-8")) < 32:
+                raise ValueError(
+                    "SECRET_KEY must be a unique, non-placeholder secret of at least 32 bytes "
+                    "in deployed/live configurations"
+                )
+            if self.operator_user_id is None:
+                raise ValueError(
+                    "OPERATOR_USER_ID must be configured in deployed/live configurations"
+                )
+        return self
 
     @field_validator("cors_origins", mode="before")
     @classmethod

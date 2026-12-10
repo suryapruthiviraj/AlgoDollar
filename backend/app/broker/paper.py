@@ -67,7 +67,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
 from datetime import time as dtime
 from pathlib import Path
-from typing import Callable, Iterable, Optional
+from typing import Callable, Iterable, Optional, Protocol, Sequence
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -158,6 +158,18 @@ def ensure_aware(moment: datetime, *, what: str = "timestamp") -> datetime:
 # --------------------------------------------------------------------------- #
 #  Errors, statuses, reject reasons                                            #
 # --------------------------------------------------------------------------- #
+
+class PaperDataSource(Protocol):
+    """Minimum market-data surface required by the simulated execution broker."""
+
+    async def get_quote(self, symbols: Sequence[str]) -> dict[str, dict]: ...
+
+    async def get_historical_data(
+        self, symbol: str, exchange: str, interval: str, from_date: str, to_date: str
+    ) -> pd.DataFrame: ...
+
+    def instrument_token(self, symbol: str, exchange: str) -> int: ...
+
 
 class PaperBrokerError(RuntimeError):
     """Base class for paper-broker failures."""
@@ -401,7 +413,7 @@ class PaperBroker(BrokerInterface):
 
     def __init__(
         self,
-        data_broker: BrokerInterface,
+        data_broker: PaperDataSource,
         initial_cash: float = 1_000_000.0,
         slippage_pct: float = 0.0005,
         redis_client=None,

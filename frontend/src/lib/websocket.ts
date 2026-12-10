@@ -1,15 +1,15 @@
-import type { WsMessage, PortfolioUpdateMessage, RiskAlertMessage } from '@/types';
+import type { WsMessage } from '@/types';
 
-export type ChannelName =
-  | 'portfolio_update'
-  | 'order_update'
-  | 'risk_alert'
-  | 'strategy_update'
-  | 'market_data';
+// Only public market-wide and lifecycle channels are exposed over WebSocket.
+// Account-specific portfolio/order/risk/audit updates remain REST-only until
+// publishers and subscriptions are fully user-scoped.
+export type ChannelName = 'ticks' | 'bars' | 'system';
 
 export type ChannelCallback<T = unknown> = (data: T) => void;
 
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8000/ws';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const DEFAULT_WS_URL = `${API_URL.replace(/^http/, 'ws').replace(/\/$/, '')}/ws`;
+const WS_URL = process.env.NEXT_PUBLIC_WS_URL || DEFAULT_WS_URL;
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const MAX_RECONNECT_ATTEMPTS = 5;
 const BASE_RECONNECT_DELAY_MS = 1_000;
@@ -27,7 +27,10 @@ class WebSocketClient {
   // ─── Connection ─────────────────────────────────────────────────────────────
   connect(url?: string): void {
     if (url) this.url = url;
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) return;
+    if (
+      this.ws &&
+      (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)
+    ) return;
 
     this.isIntentionallyClosed = false;
     this._createConnection();
@@ -63,6 +66,11 @@ class WebSocketClient {
     this._stopHeartbeat();
     this._notifyConnectionListeners(false);
 
+    if (event.code === 4401 && typeof window !== 'undefined') {
+      window.location.assign('/login');
+      return;
+    }
+
     if (!this.isIntentionallyClosed) {
       this._scheduleReconnect();
     }
@@ -78,10 +86,14 @@ class WebSocketClient {
 
       if (msg.type === 'pong') return; // heartbeat ack
 
-      const subs = this.subscribers.get(msg.channel);
+      if (msg.type === 'subscribed' || msg.type === 'unsubscribed' || msg.type === 'subscriptions') {
+        return;
+      }
+
+      const subs = this.subscribers.get(msg.type as ChannelName);
       if (subs) {
         for (const cb of subs) {
-          cb(msg.data);
+          cb(msg);
         }
       }
     } catch (err) {
@@ -153,11 +165,11 @@ class WebSocketClient {
   }
 
   private _sendSubscribe(channel: string): void {
-    this.ws?.send(JSON.stringify({ type: 'subscribe', channel }));
+    this.ws?.send(JSON.stringify({ type: 'subscribe', channels: [channel] }));
   }
 
   private _sendUnsubscribe(channel: string): void {
-    this.ws?.send(JSON.stringify({ type: 'unsubscribe', channel }));
+    this.ws?.send(JSON.stringify({ type: 'unsubscribe', channels: [channel] }));
   }
 
   // ─── Connection State Listeners ──────────────────────────────────────────────
@@ -176,25 +188,17 @@ class WebSocketClient {
     return this.ws?.readyState === WebSocket.OPEN;
   }
 
-  // ─── Typed Channel Helpers ───────────────────────────────────────────────────
-  onPortfolioUpdate(callback: ChannelCallback<PortfolioUpdateMessage>): () => void {
-    return this.subscribe('portfolio_update', callback);
+  // ─── Typed Public Channel Helpers ───────────────────────────────────────────
+  onTicks(callback: ChannelCallback<WsMessage>): () => void {
+    return this.subscribe('ticks', callback);
   }
 
-  onOrderUpdate(callback: ChannelCallback<unknown>): () => void {
-    return this.subscribe('order_update', callback);
+  onBars(callback: ChannelCallback<WsMessage>): () => void {
+    return this.subscribe('bars', callback);
   }
 
-  onRiskAlert(callback: ChannelCallback<RiskAlertMessage>): () => void {
-    return this.subscribe('risk_alert', callback);
-  }
-
-  onStrategyUpdate(callback: ChannelCallback<unknown>): () => void {
-    return this.subscribe('strategy_update', callback);
-  }
-
-  onMarketData(callback: ChannelCallback<unknown>): () => void {
-    return this.subscribe('market_data', callback);
+  onSystem(callback: ChannelCallback<WsMessage>): () => void {
+    return this.subscribe('system', callback);
   }
 
   // ─── Disconnect ──────────────────────────────────────────────────────────────

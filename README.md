@@ -6,83 +6,50 @@
 > Trading involves substantial risk of loss of capital. No guarantee of profit is expressed or
 > implied. Past performance does not guarantee future results. Always consult a qualified
 > financial advisor before making investment decisions. Paper trading mode is the default and
-> the recommended starting point — live trading requires explicit manual opt-in.
+> the recommended starting point — live trading is currently blocked and not approved.
 
 ---
 
-## Current status: NOT VALIDATED — live trading is BLOCKED
+## Current status: PAPER-FIRST — LIVE TRADING BLOCKED
 
-Research was run on **real NSE daily data**: 108 symbols, 362,697 observations,
-3,623 sessions, 2012-01-02 → 2026-09-03, benchmarked against `^NSEI`.
+AlgoDollar has a substantial research, paper-execution, risk and application foundation. It is
+**not currently approved for real-money trading**. A working broker adapter, passing unit tests,
+or a backtest does not establish production trading readiness.
 
-Six textbook baselines (parameters fixed before any result was seen) were evaluated under
-purged, embargoed walk-forward, with selection done inside each fold on training data only.
+### Verified project constraints
 
-| Out-of-sample (stitched test windows) | |
-|---|---:|
-| Sharpe (net of 25bps/side) | **1.256** |
-| CAGR | 16.84% |
-| Benchmark CAGR | 12.03% |
-| Excess | **+4.81%** |
-| Deflated Sharpe Ratio (6 trials) | 0.9982 |
-| Probability of Backtest Overfitting | 0.014 |
-| Bootstrap Sharpe 90% CI | [0.68, 1.89] |
+- The default trading mode is paper; live eligibility is a separate, fail-closed gate.
+- The default production pipeline enables the swing strategy only.
+- The long-term strategy is not eligible for live use without point-in-time fundamental data.
+- The intraday auto-trader currently uses a mock tick feed. It is not a live Zerodha market-data
+  integration.
+- The regular Yahoo-backed market-data adapter provides daily bars and refuses to relabel them
+  as intraday data.
+- The Zerodha adapter exists, but the production application startup path does not currently
+  establish a verified live broker connection or live tick stream.
+- The latest corrected research report records **NOT VALIDATED**. Aggregate statistics do not
+  override its failed year-consistency criterion, bear-market weakness, drawdown and remaining
+  data limitations.
+- The baseline `main` branch CI run reported 17 mypy errors and two failing tests. The hardening branch contains fixes and deterministic tests, but its latest Actions run must pass before those fixes are accepted.
+- The current branch has added cookie-based login and operator authorization. Private WebSocket channels remain disabled until their events can be scoped to individual users.
+- The frontend lockfile has been refreshed with patched Next.js 16.5.1 and transitive dependencies. The generated audit shows 0 high/critical and 18 moderate findings, primarily in the Jest/glob chain; regular Frontend CI must still verify the committed lockfile.
 
-**Seven of eight acceptance criteria pass. The eighth fails, and it is decisive.**
+### Research evidence
 
-| Criterion | Observed | Threshold | |
-|---|---:|---:|---|
-| OOS Sharpe | 1.2559 | ≥ 0.50 | PASS |
-| Bootstrap 5th percentile | 0.6836 | > 0 | PASS |
-| Deflated Sharpe Ratio | 0.9982 | ≥ 0.95 | PASS |
-| PBO | 0.0143 | ≤ 0.50 | PASS |
-| Excess CAGR vs benchmark | +4.81% | > 0 | PASS |
-| Survives 50bps costs | 1.1119 | ≥ 0.50 | PASS |
-| Positive excess years | 76.9% | ≥ 55% | PASS |
-| **Point-in-time universe** | **present-day snapshot** | point-in-time | **FAIL** |
+Use [docs/RESEARCH_VALIDATION.md](docs/RESEARCH_VALIDATION.md) as the authoritative corrected
+research report. Older headline figures in historical documentation are not evidence of a
+validated production strategy. Research metrics are historical observations, not forecasts.
 
-The universe is a present-day NIFTY 500 snapshot, so it contains **no company that failed**.
-A probe of 16 known Indian corporate failures found **13 reachable from the same vendor**
-with full history — RCOM −98.9%, GTLINFRA −87.2%, RELINFRA −81.1%, UNITECH −80.7%,
-JETAIRWAYS −80.2%. They are missing because of how the universe is built, not because the
-data is unavailable.
+### Release policy
 
-The selected signal is low-volatility, which is *specifically* exposed to this: a company
-heading for insolvency is frequently calm right up until it is not. A statistically
-convincing result measured on a survivor-only universe is a convincing description of the
-bias.
+Live order submission must remain blocked until all data, research, execution, risk, operational,
+regulatory and human-approval gates are independently satisfied. Do not change the default
+trading mode, bypass eligibility checks, or treat a successful deployment as permission to trade.
 
-**Machine learning: REJECTED.** LightGBM out-of-sample Sharpe 0.809 against the baseline's
-1.256 (−0.447), mean cross-sectional IC 0.0084 decaying to 0.0004 in the most recent fold.
-It does not earn its complexity.
-
-| | Status |
-|---|---|
-| Production model | **None** |
-| Live trading | **BLOCKED_INSUFFICIENT_DATA** — 22 of 31 gates failing |
-| Paper trading | **Working end to end** (see below) |
-| Long-term sleeve | **Unvalidatable** — no point-in-time fundamentals |
-| Intraday sleeve | **Unvalidatable** — daily bars only, no intraday feed |
-
-Full evidence: **[docs/RESEARCH_VALIDATION.md](docs/RESEARCH_VALIDATION.md)**
-
-### What *is* verified
-
-Paper trading runs end to end through the production dependency graph: market data → signal
-→ allocation → risk → eligibility → order manager → broker → persistence → reconciliation →
-API → frontend. Restart, idempotency, reconciliation, the kill switch and every risk gate are
-covered by tests that assert refusals, not just successes.
-
-Earlier adversarial audits found and fixed defects that would have lost money — regime
-detection that had no effect on allocation, user risk caps that did not bind, an intraday
-book that would never have squared off on a UTC server, long-term decisions driven by an
-unseeded RNG, and an original test suite that imported **zero** production modules.
-
-Read **[docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md)** before interpreting any number this
-codebase produces.
+See [docs/PRODUCTION_READINESS_AUDIT.md](docs/PRODUCTION_READINESS_AUDIT.md) for the current
+engineering audit and remediation sequence.
 
 ---
-
 ## What is AlgoDollar?
 
 AlgoDollar is a personal quantitative trading platform for the Indian equity markets (NSE).
@@ -101,7 +68,7 @@ recent strategy performance, and risk budget — never as a fixed percentage spl
 ## Architecture
 
 ```
-Browser  <-->  Next.js 15 (TypeScript + Tailwind)
+Browser  <-->  Next.js 16 (TypeScript + Tailwind)
                       |
                FastAPI (Python 3.11)
               /        |         \
@@ -119,13 +86,13 @@ Browser  <-->  Next.js 15 (TypeScript + Tailwind)
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15, TypeScript, Tailwind CSS |
-| Backend API | FastAPI 0.115, Python 3.11 |
+| Frontend | Next.js 16, TypeScript, Tailwind CSS |
+| Backend API | FastAPI 0.141.1, Python 3.11 |
 | Database | PostgreSQL 16 (primary), SQLite (tests) |
 | Cache / Broker | Redis 7 |
 | Task Queue | Celery + Redis |
 | Quant Engine | pandas, numpy, scipy, scikit-learn, LightGBM |
-| Broker API | Zerodha Kite Connect v5 |
+| Broker API | Zerodha Kite Connect 5.2.2 (adapter present; live session not verified) |
 
 ---
 
@@ -162,14 +129,19 @@ conservative multiplier (0.25x full Kelly by default). The `RiskEngine` enforces
 - Walk-forward validation: training window slides forward, OOS is never contaminated
 - Mandatory look-ahead bias checks
 
-### Paper Trading with Live Prices
-The `PaperBroker` subscribes to live Zerodha WebSocket ticks and simulates
-order fills using bid-ask spread estimates — giving realistic paper P&L without
-risking real capital.
+### Paper Execution — Data Limitations Apply
+The `PaperBroker` simulates fills, but the current default runtime is not a
+verified live-price paper-trading system. The regular market-data adapter is
+Yahoo-backed daily OHLCV, and the intraday loop uses a clearly labelled mock
+tick feed. A live KiteTicker session and real-data paper campaign have not
+been validated.
 
 ### Emergency Kill Switch
-A single API call or environment variable flip halts ALL order submission
-immediately. The kill switch is checked as the first validation gate.
+The execution safety layer checks a shared kill-switch store and fails closed
+when that store cannot be read. Activating the switch blocks new automated
+order submissions. It does **not** cancel existing pending broker orders or
+close open positions. Releasing it requires the configured operator account
+and typed confirmation in the UI.
 
 ### 16-Page Professional Dashboard
 - Portfolio overview with real-time P&L
@@ -209,123 +181,92 @@ Cash in the reserve earns Zerodha's liquid fund returns (optional integration).
 
 ---
 
-## Live Trading: DISABLED by Default
+## Live Trading: BLOCKED
 
-Live trading requires ALL of the following to be explicitly configured:
+Live order submission is not approved and must remain disabled. The repository
+does not currently provide a verified end-to-end live broker session, live
+market-data pipeline, validated strategy, complete operational controls or
+independent release evidence. Do not attempt to enable live mode by changing
+environment variables or bypassing eligibility checks.
 
-1. `TRADING_MODE=live` in `.env` (not `paper`)
-2. `ZERODHA_API_KEY` and `ZERODHA_API_SECRET` set to real credentials
-3. A valid daily access token (obtained via the `/api/v1/auth/kite/login` flow)
-4. `LIVE_TRADING_ENABLED=true` (separate flag — both must be set)
-5. Static IP whitelisted in your Kite Connect app
+The only acceptable next milestone is reliable, real-data paper trading followed
+by independent strategy, risk, broker/compliance and operational review.
+---
 
-**DO NOT enable live trading without thoroughly understanding the risks.**
+## Zerodha Integration Status
+
+The Zerodha adapter is present, but the interactive Kite login callback, verified
+account session, live ticker lifecycle and production market-data pipeline are
+not yet integrated into application startup. The repository is not ready to
+connect a real account or place live orders. Do not follow historical setup
+instructions that refer to an unimplemented Kite OAuth route.
+
+See [docs/PRODUCTION_READINESS_AUDIT.md](docs/PRODUCTION_READINESS_AUDIT.md)
+for the remaining broker integration work.
 
 ---
 
-## Zerodha Setup
+## Running the application in paper mode
 
-1. Create a Kite Connect app at [developers.kite.trade](https://developers.kite.trade)
-2. Note your **API key** and **API secret**
-3. Set the redirect URL to `http://localhost:8000/api/v1/auth/kite/callback`
-4. Add to `.env`:
-   ```
-   ZERODHA_API_KEY=your_api_key
-   ZERODHA_API_SECRET=your_api_secret
-   ```
-5. Daily token refresh: GET `/api/v1/auth/kite/login` -> follow Kite login -> token stored automatically
-
-See [docs/zerodha_setup.md](docs/zerodha_setup.md) for full instructions.
-
----
-
-## Running paper trading
-
-Paper is the default and is the only mode that runs without an explicit opt-in.
+The default is paper mode, but a running API is not evidence that a strategy is
+profitable or that the data feed is live. Keep automatic intraday trading
+disabled while setting up the application.
 
 ```bash
-# 1. Configuration — no credentials are needed for paper.
-cp .env.example .env            # set POSTGRES_PASSWORD and REDIS_PASSWORD
-                                # TRADING_MODE defaults to "paper"; leave it.
+# 1. Configure local services and generate a unique development secret.
+cp .env.example .env
+# Replace SECRET_KEY with: openssl rand -hex 32
+# Keep APP_ENV=development and TRADING_MODE=paper.
 
-# 2. Bring up Postgres, Redis, backend and frontend.
+# 2. Start the services and apply the reviewed database migrations.
 docker compose up -d
-docker compose ps               # every service should report healthy
+make migrate
 
-# 3. Confirm the system came up able to trade.
-curl -s localhost:8000/api/v1/health | jq
+# 3. Create the operator account from a trusted terminal.
+docker compose exec -it backend python -m scripts.create_operator
+# The script prints a user ID. Add OPERATOR_USER_ID=<printed-id> to .env,
+# then restart the backend so operator-only controls are enabled.
+docker compose restart backend
+
+# 4. Sign in through the frontend.
+open http://localhost:3000/login
 ```
 
-Startup runs reconciliation **before** trading is permitted. If it does not reach
-`RECONCILIATION_OK`, the service still starts and every order is refused with an audited
-reason — a stack that exists but declines to trade is far more diagnosable than a missing
-one.
+The operator account is provisioned locally; there is no public registration
+endpoint. The login session uses an HttpOnly cookie. Audit and detailed health
+views require the configured operator identity. The WebSocket exposes only
+market-wide ticks/bars and lifecycle events; account-specific streams remain
+disabled until per-user scoping is complete.
 
-```bash
-# 4. Run one signal cycle. Dry run first: this produces the target and every
-#    reason without submitting anything.
-curl -s -X POST localhost:8000/api/v1/allocation/rebalance \
-  -H 'Content-Type: application/json' \
-  -d '{"total_capital": 1000000, "dry_run": true}' | jq
-
-# 5. Ask why nothing traded. This is the endpoint that matters.
-curl -s 'localhost:8000/api/v1/audit?rejected_only=true' | jq '.entries[].headline'
-```
-
-Which answers with the specific gate, never with an absence:
-
-```
-"RELIANCE BUY x10 rejected — daily risk limit"
-"RELIANCE SELL x40 rejected by broker — short selling is not supported"
-"RELIANCE BUY x5 blocked — kill switch engaged"
-```
-
-The dashboard at `localhost:3000` shows the same feed above the charts, because when
-nothing is trading the first question is *why*, and an empty P&L chart cannot answer it.
-
-### Expect NO TRADE
-
-With no validated alpha model the swing sleeve scores on its 12-1 momentum prior, whose
-expected 5-day return tops out near 20bps against a 40bps threshold set to clear the ~34bps
-round-trip cost. **It correctly proposes nothing.** That is the strategy declining a
-negative expected net return, not a malfunction — see
-[docs/RESEARCH_VALIDATION.md](docs/RESEARCH_VALIDATION.md).
-
-### Data for research
-
-```bash
-cd backend
-python scripts/acquire_data.py --symbols 120 --start 2012-01-01   # ~17MB, not committed
-python scripts/audit_data.py          # integrity report + machine-readable manifest
-python scripts/probe_survivorship.py  # measures the survivorship gap
-python scripts/run_research.py        # walk-forward study -> VALIDATED / NOT VALIDATED
-```
+Paper execution remains subject to data limitations: daily Yahoo-backed data
+and a mock intraday feed are not equivalent to a verified live Kite feed. See
+the research validation report before interpreting backtest or paper results.
 
 ---
 
 ## Quick Start
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/yourhandle/algodollar.git
-cd algodollar
-
-# 2. Configure environment
+git clone https://github.com/suryapruthiviraj/AlgoDollar.git
+cd AlgoDollar
 cp .env.example .env
-# Edit .env — at minimum set SECRET_KEY to a random string
+# Replace SECRET_KEY with: openssl rand -hex 32
 
-# 3. Start all services (Docker Compose)
 make dev-up
-
-# 4. Run database migrations
 make migrate
 
-# 5. Access the dashboard
-open http://localhost:3000
+# Create the local operator account (the script prompts for credentials).
+docker compose exec -it backend python -m scripts.create_operator
+# Add the printed ID as OPERATOR_USER_ID in .env, then restart:
+docker compose restart backend
 
-# 6. Access the API docs
+open http://localhost:3000/login
 open http://localhost:8000/docs
 ```
+
+The dashboard requires the provisioned operator account. Public registration is
+not available. For deployed paper environments, also set `APP_ENV=paper`,
+a unique `SECRET_KEY`, and the printed `OPERATOR_USER_ID` before restarting.
 
 ### Running Tests
 
@@ -341,19 +282,26 @@ pytest tests/ -v --cov=app --cov-report=term-missing
 
 | Variable | Default | Description |
 |---|---|---|
-| `DATABASE_URL` | (required) | PostgreSQL connection string |
-| `REDIS_URL` | `redis://redis:6379/0` | Redis connection string |
-| `SECRET_KEY` | (required) | JWT signing secret — generate with `openssl rand -hex 32` |
-| `TRADING_MODE` | `paper` | `paper` or `live` |
-| `LIVE_TRADING_ENABLED` | `false` | Secondary live trading gate |
-| `ZERODHA_API_KEY` | `` | Kite Connect API key |
-| `ZERODHA_API_SECRET` | `` | Kite Connect API secret |
-| `ZERODHA_REDIRECT_URL` | `http://localhost:8000/api/v1/auth/kite/callback` | OAuth callback |
-| `MAX_PORTFOLIO_LOSS_PCT` | `0.15` | Kill at 15% portfolio drawdown |
-| `MAX_SINGLE_POSITION_PCT` | `0.10` | Max 10% in one stock |
-| `KILL_SWITCH` | `false` | Master trading halt |
-| `LOG_LEVEL` | `INFO` | Logging verbosity |
-| `ENVIRONMENT` | `development` | `development`, `staging`, `production` |
+| `APP_ENV` | `development` | `development`, `test`, `staging`, `paper` or `live` |
+| `DATABASE_URL` | local PostgreSQL URL | Async PostgreSQL connection |
+| `REDIS_URL` | `redis://localhost:6379/0` | Shared order and kill-switch store |
+| `SECRET_KEY` | development placeholder | JWT signing secret; deployed environments require a unique secret of at least 32 bytes |
+| `OPERATOR_USER_ID` | unset | Required for paper/staging/live; ID printed by the operator bootstrap script |
+| `TRADING_MODE` | `paper` | Keep `paper`; live mode is not approved |
+| `AUTO_TRADE_ENABLED` | `false` | Explicit paper auto-trader opt-in; keep disabled during setup |
+| `INTRADAY_ENABLED` | `false` | Intraday sleeve opt-in; keep disabled during setup |
+| `KITE_API_KEY` | empty | Reserved for the incomplete Zerodha integration |
+| `KITE_API_SECRET` | empty | Reserved for the incomplete Zerodha integration |
+| `KITE_ACCESS_TOKEN` | empty | Daily token; live session lifecycle is not yet integrated |
+| `KITE_REDIRECT_URL` | localhost callback | Reserved for the incomplete Kite login flow |
+| `CORS_ORIGINS` | localhost frontend | Explicit allowed browser origins |
+| `MAX_DAILY_LOSS_PCT` | `0.02` | Daily loss threshold |
+| `MAX_PORTFOLIO_DRAWDOWN_PCT` | `0.15` | Portfolio drawdown threshold |
+| `LOG_LEVEL` | `INFO` | Application logging level |
+
+Do not add unsupported variables such as `LIVE_TRADING_ENABLED` and assume they
+control the runtime. Configuration is defined in `backend/app/core/config.py`;
+the live-trading eligibility gate remains independent and blocked.
 
 ---
 

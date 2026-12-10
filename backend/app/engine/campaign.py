@@ -323,7 +323,7 @@ class CampaignResult:
 
     def summary(self) -> Dict[str, Any]:
         recs = self.records
-        sources = sorted({r.get("source") for r in recs}) or ["none"]
+        sources = sorted({str(r.get("source") or "unknown") for r in recs}) or ["none"]
         net = sum(float(r.get("net_pnl_rupees", 0.0) or 0.0) for r in recs)
         gross = sum(float(r.get("gross_pnl_rupees", 0.0) or 0.0) for r in recs)
         costs = sum(float(r.get("costs_rupees", 0.0) or 0.0) for r in recs)

@@ -64,7 +64,8 @@ from app.engine.monitor import ExitDecision, ExitReason, PositionExitMonitor
 from app.execution.audit import ExecutionOutcome
 from app.execution.service import ExecutionService
 from app.risk.engine import RiskEngine
-from app.strategies.base import BaseStrategy, Signal, SignalDirection
+from app.strategies.base import Signal, SignalDirection
+from app.strategies.intraday import IntradayStrategy
 
 logger = logging.getLogger(__name__)
 
@@ -260,7 +261,7 @@ class IntradayAutoTrader:
         self,
         *,
         execution_service: ExecutionService,
-        strategy: BaseStrategy,
+        strategy: IntradayStrategy,
         bar_source: Any,
         broker: BrokerInterface,
         universe: Sequence[str],
@@ -401,7 +402,7 @@ class IntradayAutoTrader:
                 "intent": "auto_intraday_exit",
                 "reason": decision.reason.value,
             },
-            available_cash=max(float(funds_now.get("cash") or 0.0) + ref_price * qty, 0.0),
+            available_cash=max(float(funds_now.get("cash") or 0.0) + (ref_price or 0.0) * qty, 0.0),
             total_portfolio=pv,
             current_positions=positions_now,
         )
