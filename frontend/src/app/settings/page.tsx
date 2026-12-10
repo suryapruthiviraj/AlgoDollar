@@ -123,7 +123,7 @@ export default function SettingsPage() {
   const [edited, setEdited] = useState<UserSettings | null>(null);
   const queryClient = useQueryClient();
 
-  const { data: settings, isLoading } = useQuery({
+  const { data: settings, isLoading, isError } = useQuery({
     queryKey: ['settings'],
     queryFn: () => settingsApi.get(),
     staleTime: 60_000,
@@ -141,6 +141,17 @@ export default function SettingsPage() {
       setEdited(null);
     },
   });
+
+  if (isError || (!isLoading && !settings)) {
+    return (
+      <div className="flex flex-col h-full">
+        <Header title="Settings" />
+        <div className="m-6 rounded-lg border border-loss/30 bg-loss/10 p-4 text-sm text-loss" role="alert">
+          Settings could not be loaded. Editing is disabled because the current risk limits and kill-switch state cannot be verified.
+        </div>
+      </div>
+    );
+  }
 
   const set = <K extends keyof UserSettings>(key: K, value: UserSettings[K]) => {
     setEdited((s) => ({ ...(s ?? settings ?? DEFAULT_SETTINGS), [key]: value }));
@@ -213,7 +224,13 @@ export default function SettingsPage() {
 
         {/* Kill Switch */}
         <Section title="Kill Switch">
-          <KillSwitch isActive={settings?.killSwitchActive ?? true} tradingMode="PAPER" />
+          {settings ? (
+            <KillSwitch isActive={settings.killSwitchActive} tradingMode="PAPER" />
+          ) : (
+            <p role="alert" className="text-sm text-loss">
+              Kill-switch state unavailable. Treat execution as halted until the server state can be verified.
+            </p>
+          )}
         </Section>
 
         {/* 2. Monthly Capital */}
