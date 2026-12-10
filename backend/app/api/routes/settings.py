@@ -216,8 +216,22 @@ async def toggle_kill_switch(
             ),
         )
 
-    severity = "critical" if body.activate else "info"
-    action_verb = "activated" if body.activate else "deactivated"
+    # Releasing a kill switch is a risk-increasing operation. If the execution
+    # store cannot confirm the delete, preserve the active state in the database
+    # and never tell the client that trading has resumed.
+    effective_active = body.activate
+    if not body.activate and not store_synced:
+        effective_active = True
+        us.kill_switch_active = True
+        await session.flush()
+        logger.error(
+            "kill_switch_release_not_confirmed",
+            user_id=current_user.id,
+            error=store_error,
+        )
+
+    severity = "critical" if effective_active else "info"
+    action_verb = "activated" if effective_active else "deactivated"
     risk_event = RiskEvent(
         user_id=current_user.id,
         event_type="kill_switch",
@@ -230,19 +244,19 @@ async def toggle_kill_switch(
     logger.warning(
         "kill_switch_toggled",
         user_id=current_user.id,
-        activated=body.activate,
+        activated=effective_active,
         reason=body.reason,
         execution_store_synced=store_synced,
     )
 
     msg = (
         "Kill switch ACTIVATED. All automated trading is now halted."
-        if body.activate
+        if effective_active
         else "Kill switch DEACTIVATED. Trading may resume."
     )
     if store_error and not body.activate:
         msg += f" (note: {store_error})"
-    return KillSwitchResponse(kill_switch_active=body.activate, message=msg)
+    return KillSwitchResponse(kill_switch_active=effective_active, message=msg)
 
 
 @router.get("/cost-model", response_model=CostModel)
