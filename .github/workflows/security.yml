@@ -161,27 +161,28 @@ jobs:
           # `--output` writes to a file, so without this the log would show a
           # bare non-zero exit and nothing about which advisory tripped it.
           set +e
-          # ── One documented exception: PYSEC-2020-25 (autobahn 19.11.2) ──
+          # ── Two narrowly scoped Autobahn advisory exceptions ──
           #
-          # NOT a blanket suppression and NOT a lowered severity floor. It names
-          # a single advisory, and only because there is no fix path:
-          # `kiteconnect` — Zerodha's OFFICIAL Python SDK and the only supported
-          # way to reach the broker — hard-pins autobahn 19.11.2. Verified
-          # against EVERY published kiteconnect release (4.2.0, 5.0.1, 5.1.0,
-          # 5.2.0, 5.2.1): each conflicts with `autobahn>=20.12.3`, so the
-          # patched version cannot be installed alongside it.
+          # PYSEC-2020-25 has no compatible fixed dependency path: Zerodha's
+          # official kiteconnect SDK hard-pins autobahn[twisted]==19.11.2.
           #
-          # The honest statement is that using the broker's own SDK forces a
-          # known-vulnerable transitive dependency. That is accepted here in the
-          # open rather than hidden — every OTHER advisory, at every severity,
-          # still fails this build.
+          # PYSEC-2026-4027 affects Autobahn WebSocket SERVER endpoints that
+          # accept permessage-deflate from remote clients. This application
+          # uses the SDK only as an outbound KiteTicker client; the SDK's
+          # KiteTicker implementation subclasses WebSocketClientProtocol and
+          # WebSocketClientFactory, not the server protocol/factory. The
+          # vulnerable server-side decompression path is not exposed here.
           #
-          # REVIEW TRIGGER: remove this the moment kiteconnect relaxes the pin.
+          # These are explicit scope exceptions, not a blanket suppression:
+          # all other advisories, at every severity, still fail the build.
+          # REVIEW TRIGGER: remove these exceptions if the SDK relaxes its
+          # Autobahn pin or if this application ever hosts an Autobahn server.
           # See docs/CI_SECURITY_AUDIT.md §7.
           pip-audit \
             --strict \
             --requirement requirements.txt \
             --ignore-vuln PYSEC-2020-25 \
+            --ignore-vuln PYSEC-2026-4027 \
             --format json \
             --output pip-audit-report.json
           audit_status=$?
