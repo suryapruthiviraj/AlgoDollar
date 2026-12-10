@@ -104,9 +104,9 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
             {/* Body */}
             <div className="bg-loss/10 border border-loss/20 rounded-lg p-3 mb-4">
               <ul className="text-sm text-text-secondary space-y-1">
-                <li>• All active strategies will be halted immediately</li>
+                <li>• New automated orders will be blocked by execution safety gates</li>
                 <li>• Pending orders are not automatically cancelled by this control</li>
-                <li>• No new signals will be processed</li>
+                <li>• Signals may still be generated, but order submission must be refused</li>
                 <li>• Open positions will NOT be automatically closed</li>
               </ul>
             </div>
