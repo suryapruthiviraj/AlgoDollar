@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { portfolioApi, allocationApi } from '@/lib/api';
 import { useWebSocket } from '@/hooks/useWebSocket';
-import type { PortfolioOverview, Position, AllocationResult, PortfolioUpdateMessage, StrategyName } from '@/types';
+import type { PortfolioOverview, Position, AllocationResult, StrategyName } from '@/types';
 
 // ─── usePortfolio ─────────────────────────────────────────────────────────────
 export function usePortfolio(strategyFilter?: StrategyName) {
@@ -85,31 +85,16 @@ export function useAllocation() {
 
 // ─── useRealTimePortfolio ─────────────────────────────────────────────────────
 export function useRealTimePortfolio() {
-  const queryClient = useQueryClient();
-  const [liveUpdate, setLiveUpdate] = useState<PortfolioUpdateMessage | null>(null);
-
-  const { isConnected } = useWebSocket<PortfolioUpdateMessage>(
-    'portfolio_update',
-    (data) => {
-      setLiveUpdate(data);
-      // Merge live data into the overview query cache
-      queryClient.setQueryData<PortfolioOverview>(['portfolio', 'overview'], (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          currentValue: data.currentValue,
-          todayPnl: data.todayPnl,
-          todayPnlPct: data.todayPnlPct,
-        };
-      });
-    },
-  );
+  // Private portfolio events are intentionally not sent over the shared
+  // WebSocket until the backend can scope each event to its owning account.
+  // Portfolio values continue to refresh through the authenticated REST API.
+  const { isConnected } = useWebSocket<unknown>('ticks');
 
   return {
-    liveUpdate,
+    liveUpdate: null,
     isConnected,
-    currentValue: liveUpdate?.currentValue ?? null,
-    todayPnl: liveUpdate?.todayPnl ?? null,
-    todayPnlPct: liveUpdate?.todayPnlPct ?? null,
+    currentValue: null,
+    todayPnl: null,
+    todayPnlPct: null,
   };
 }
