@@ -77,6 +77,7 @@ function NumberInput({ value, onChange, min, max, step = 1, prefix, suffix }: {
 
 const DEFAULT_SETTINGS: UserSettings = {
   tradingMode: 'PAPER',
+  killSwitchActive: true,
   monthlyCapital: 50000,
   riskTolerance: 'MEDIUM',
   strategies: { intraday: true, swing: true, longterm: true },
@@ -188,7 +189,7 @@ export default function SettingsPage() {
                 </p>
               </div>
               <div className="flex gap-1">
-                {['PAPER', 'LIVE'].map((mode) => (
+                {['PAPER'].map((mode) => (
                   <button
                     key={mode}
                     onClick={() => set('tradingMode', mode as 'PAPER' | 'LIVE')}
@@ -204,18 +205,15 @@ export default function SettingsPage() {
                 ))}
               </div>
             </div>
-            {localSettings.tradingMode === 'LIVE' && (
-              <div className="flex items-center gap-2 text-xs text-loss">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                Switching to LIVE will place real orders. Ensure broker credentials are configured.
-              </div>
-            )}
+            <p className="text-xs text-muted">
+              Live trading is not available from user settings. Runtime mode is controlled by deployment configuration.
+            </p>
           </div>
         </Section>
 
         {/* Kill Switch */}
         <Section title="Kill Switch">
-          <KillSwitch isActive={false} tradingMode={localSettings.tradingMode} />
+          <KillSwitch isActive={settings?.killSwitchActive ?? true} tradingMode="PAPER" />
         </Section>
 
         {/* 2. Monthly Capital */}
@@ -287,15 +285,7 @@ export default function SettingsPage() {
           <FieldRow label="Max Portfolio Drawdown" description="Halt all trading when portfolio drawdown exceeds this">
             <NumberInput value={localSettings.riskLimits.maxPortfolioDrawdown} onChange={(v) => setRisk('maxPortfolioDrawdown', v)} min={1} max={50} step={0.5} suffix="%" />
           </FieldRow>
-          <FieldRow label="Max Daily Loss" description="Stop intraday trading when daily loss exceeds this">
-            <NumberInput value={localSettings.riskLimits.maxDailyLoss} onChange={(v) => setRisk('maxDailyLoss', v)} min={1000} step={500} prefix="₹" />
-          </FieldRow>
-          <FieldRow label="Max Weekly Loss">
-            <NumberInput value={localSettings.riskLimits.maxWeeklyLoss} onChange={(v) => setRisk('maxWeeklyLoss', v)} min={1000} step={1000} prefix="₹" />
-          </FieldRow>
-          <FieldRow label="Max Monthly Loss">
-            <NumberInput value={localSettings.riskLimits.maxMonthlyLoss} onChange={(v) => setRisk('maxMonthlyLoss', v)} min={1000} step={5000} prefix="₹" />
-          </FieldRow>
+ 
           <FieldRow label="Max Position Size" description="Max % of portfolio in a single position">
             <NumberInput value={localSettings.riskLimits.maxPositionSize} onChange={(v) => setRisk('maxPositionSize', v)} min={1} max={50} step={0.5} suffix="%" />
           </FieldRow>
@@ -316,21 +306,7 @@ export default function SettingsPage() {
               <FieldRow label="Max Sector Concentration">
                 <NumberInput value={localSettings.riskLimits.maxSectorConcentration} onChange={(v) => setRisk('maxSectorConcentration', v)} min={5} max={60} step={5} suffix="%" />
               </FieldRow>
-              <FieldRow label="Max Correlation" description="Max pairwise correlation between positions">
-                <NumberInput value={localSettings.riskLimits.maxCorrelation} onChange={(v) => setRisk('maxCorrelation', v)} min={0} max={1} step={0.05} />
-              </FieldRow>
-              <FieldRow label="Intraday Max Positions">
-                <NumberInput value={localSettings.riskLimits.intradayMaxPositions} onChange={(v) => setRisk('intradayMaxPositions', v)} min={1} max={20} />
-              </FieldRow>
-              <FieldRow label="Swing Max Positions">
-                <NumberInput value={localSettings.riskLimits.swingMaxPositions} onChange={(v) => setRisk('swingMaxPositions', v)} min={1} max={30} />
-              </FieldRow>
-              <FieldRow label="Long-Term Max Positions">
-                <NumberInput value={localSettings.riskLimits.longtermMaxPositions} onChange={(v) => setRisk('longtermMaxPositions', v)} min={1} max={50} />
-              </FieldRow>
-              <FieldRow label="Rebalancing Threshold" description="Trigger rebalancing when allocation drifts by this %">
-                <NumberInput value={localSettings.riskLimits.rebalancingThreshold} onChange={(v) => setRisk('rebalancingThreshold', v)} min={1} max={20} step={0.5} suffix="%" />
-              </FieldRow>
+ 
             </div>
           )}
         </div>
