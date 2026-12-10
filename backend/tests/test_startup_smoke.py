@@ -210,6 +210,7 @@ class TestRealStartupWiring:
             intraday_enabled=True,
             tick_mode="mock",
             secret_key="unique-live-secret-that-is-long-enough-to-pass-validation",
+            operator_user_id=42,
         )
         assert not _should_arm_paper_auto_trader(live, app_state)
 
