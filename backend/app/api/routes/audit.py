@@ -28,12 +28,11 @@ from pathlib import Path
 from typing import Any, Optional
 
 import structlog
-
-from app.core.security import get_current_operator
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.core.config import settings
+from app.core.security import get_current_operator
 
 logger = structlog.get_logger(__name__)
 router = APIRouter()
