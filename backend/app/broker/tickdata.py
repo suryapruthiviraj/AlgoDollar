@@ -456,8 +456,8 @@ class TickQuoteSource:
         symbol: str,
         exchange: str,
         interval: str,
-        from_date: str,
-        to_date: str,
+        from_date: str = "",
+        to_date: str = "",
     ) -> pd.DataFrame:
         """
         1-minute intervals come from the aggregator; everything else delegates
