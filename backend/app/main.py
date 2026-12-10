@@ -10,9 +10,9 @@ import structlog
 from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
+from app.core.rate_limit import limiter
 
 from app.api.routes import api_router
 from app.core.config import settings
@@ -23,13 +23,11 @@ from app.core.exceptions import (
     RiskLimitExceededError,
 )
 from app.core.logging import setup_logging
-from app.database.session import engine, migration_status, verify_schema
+from app.database.session import async_session_maker, engine, migration_status, verify_schema
+from app.core.security import get_user_from_token
 from app.realtime import ChannelHub, TickPublisher, websocket_endpoint
 
 logger = structlog.get_logger(__name__)
-
-# ── Rate limiter ───────────────────────────────────────────────────────────────
-limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
 
 
 # ── Realtime pub/sub hub ───────────────────────────────────────────────────────
@@ -547,11 +545,27 @@ def create_app() -> FastAPI:
 
     @app.websocket("/ws")
     async def websocket_portfolio(websocket: WebSocket) -> None:
-        # Channel-based pub/sub: subscribe to "ticks", "orders", "portfolio",
-        # "risk", "strategy", "audit" or "system", and published frames arrive
-        # tagged {"type": <channel>, ...}. See app/realtime/ws.py for the
-        # client<->server message contract.
-        await websocket_endpoint(websocket, hub)
+        # Browser WebSockets cannot set arbitrary Authorization headers; the
+        # HttpOnly session cookie is attached automatically by the browser.
+        token = websocket.cookies.get("algodollar_session")
+        if not token:
+            await websocket.close(code=4401, reason="Authentication required")
+            return
+        try:
+            async with async_session_maker() as session:
+                await get_user_from_token(token, session)
+        except HTTPException:
+            await websocket.close(code=4401, reason="Invalid or expired session")
+            return
+
+        # Private channels remain disabled until publishers and subscriptions
+        # are account-scoped. Expose only market-wide ticks/bars and lifecycle
+        # status; portfolio, order, risk and audit data stay REST-only.
+        await websocket_endpoint(
+            websocket,
+            hub,
+            allowed_channels={"ticks", "bars", "system"},
+        )
 
     return app
 
