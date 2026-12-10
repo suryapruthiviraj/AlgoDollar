@@ -1,11 +1,9 @@
-import type { WsMessage, PortfolioUpdateMessage, RiskAlertMessage } from '@/types';
+import type { WsMessage } from '@/types';
 
-export type ChannelName =
-  | 'portfolio_update'
-  | 'order_update'
-  | 'risk_alert'
-  | 'strategy_update'
-  | 'market_data';
+// Only public market-wide and lifecycle channels are exposed over WebSocket.
+// Account-specific portfolio/order/risk/audit updates remain REST-only until
+// publishers and subscriptions are fully user-scoped.
+export type ChannelName = 'ticks' | 'bars' | 'system';
 
 export type ChannelCallback<T = unknown> = (data: T) => void;
 
@@ -78,10 +76,14 @@ class WebSocketClient {
 
       if (msg.type === 'pong') return; // heartbeat ack
 
-      const subs = this.subscribers.get(msg.channel);
+      if (msg.type === 'subscribed' || msg.type === 'unsubscribed' || msg.type === 'subscriptions') {
+        return;
+      }
+
+      const subs = this.subscribers.get(msg.type as ChannelName);
       if (subs) {
         for (const cb of subs) {
-          cb(msg.data);
+          cb(msg);
         }
       }
     } catch (err) {
@@ -153,11 +155,11 @@ class WebSocketClient {
   }
 
   private _sendSubscribe(channel: string): void {
-    this.ws?.send(JSON.stringify({ type: 'subscribe', channel }));
+    this.ws?.send(JSON.stringify({ type: 'subscribe', channels: [channel] }));
   }
 
   private _sendUnsubscribe(channel: string): void {
-    this.ws?.send(JSON.stringify({ type: 'unsubscribe', channel }));
+    this.ws?.send(JSON.stringify({ type: 'unsubscribe', channels: [channel] }));
   }
 
   // ─── Connection State Listeners ──────────────────────────────────────────────
@@ -176,25 +178,17 @@ class WebSocketClient {
     return this.ws?.readyState === WebSocket.OPEN;
   }
 
-  // ─── Typed Channel Helpers ───────────────────────────────────────────────────
-  onPortfolioUpdate(callback: ChannelCallback<PortfolioUpdateMessage>): () => void {
-    return this.subscribe('portfolio_update', callback);
+  // ─── Typed Public Channel Helpers ───────────────────────────────────────────
+  onTicks(callback: ChannelCallback<WsMessage>): () => void {
+    return this.subscribe('ticks', callback);
   }
 
-  onOrderUpdate(callback: ChannelCallback<unknown>): () => void {
-    return this.subscribe('order_update', callback);
+  onBars(callback: ChannelCallback<WsMessage>): () => void {
+    return this.subscribe('bars', callback);
   }
 
-  onRiskAlert(callback: ChannelCallback<RiskAlertMessage>): () => void {
-    return this.subscribe('risk_alert', callback);
-  }
-
-  onStrategyUpdate(callback: ChannelCallback<unknown>): () => void {
-    return this.subscribe('strategy_update', callback);
-  }
-
-  onMarketData(callback: ChannelCallback<unknown>): () => void {
-    return this.subscribe('market_data', callback);
+  onSystem(callback: ChannelCallback<WsMessage>): () => void {
+    return this.subscribe('system', callback);
   }
 
   // ─── Disconnect ──────────────────────────────────────────────────────────────
