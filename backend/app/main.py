@@ -368,9 +368,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # is not a safe place to still be trading.  Signalled cooperatively, then
     # forcibly cancelled if it does not stop promptly — the SL-M stops at the
     # broker confine the risk while we finish shutting down.
-    stop_event = getattr(app.state, "auto_trader_stop", None)
-    if stop_event is not None:
-        stop_event.set()
+    shutdown_stop_event = getattr(app.state, "auto_trader_stop", None)
+    if shutdown_stop_event is not None:
+        shutdown_stop_event.set()
         tasks = getattr(app.state, "auto_trader_tasks", []) or []
         if tasks:
             try:
