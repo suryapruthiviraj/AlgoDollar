@@ -8,14 +8,14 @@ from typing import Any, Optional
 import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, Request, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWTError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.database.session import get_async_session
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token", auto_error=False)
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 # --------------------------------------------------------------------------- #
@@ -124,12 +124,16 @@ async def get_user_from_token(token: str, session: AsyncSession):
 
 async def get_current_user(
     request: Request,
-    token: str | None = Depends(oauth2_scheme),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     session: AsyncSession = Depends(get_async_session),
 ):
     # Browser sessions use an HttpOnly cookie. Bearer tokens remain supported
     # for trusted non-browser clients and API tooling.
-    session_token = token or request.cookies.get("algodollar_session")
+    session_token = (
+        credentials.credentials
+        if credentials is not None
+        else request.cookies.get("algodollar_session")
+    )
     if not session_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
