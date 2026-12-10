@@ -10,79 +10,45 @@
 
 ---
 
-## Current status: NOT VALIDATED — live trading is BLOCKED
+## Current status: PAPER-FIRST — LIVE TRADING BLOCKED
 
-Research was run on **real NSE daily data**: 108 symbols, 362,697 observations,
-3,623 sessions, 2012-01-02 → 2026-09-03, benchmarked against `^NSEI`.
+AlgoDollar has a substantial research, paper-execution, risk and application foundation. It is
+**not currently approved for real-money trading**. A working broker adapter, passing unit tests,
+or a backtest does not establish production trading readiness.
 
-Six textbook baselines (parameters fixed before any result was seen) were evaluated under
-purged, embargoed walk-forward, with selection done inside each fold on training data only.
+### Verified project constraints
 
-| Out-of-sample (stitched test windows) | |
-|---|---:|
-| Sharpe (net of 25bps/side) | **1.256** |
-| CAGR | 16.84% |
-| Benchmark CAGR | 12.03% |
-| Excess | **+4.81%** |
-| Deflated Sharpe Ratio (6 trials) | 0.9982 |
-| Probability of Backtest Overfitting | 0.014 |
-| Bootstrap Sharpe 90% CI | [0.68, 1.89] |
+- The default trading mode is paper; live eligibility is a separate, fail-closed gate.
+- The default production pipeline enables the swing strategy only.
+- The long-term strategy is not eligible for live use without point-in-time fundamental data.
+- The intraday auto-trader currently uses a mock tick feed. It is not a live Zerodha market-data
+  integration.
+- The regular Yahoo-backed market-data adapter provides daily bars and refuses to relabel them
+  as intraday data.
+- The Zerodha adapter exists, but the production application startup path does not currently
+  establish a verified live broker connection or live tick stream.
+- The latest corrected research report records **NOT VALIDATED**. Aggregate statistics do not
+  override its failed year-consistency criterion, bear-market weakness, drawdown and remaining
+  data limitations.
+- The latest observed Backend CI run failed: mypy reported 17 errors and two tests failed.
+  Security scanning, Docker build and the dedicated safety-gates workflow passed for that run.
 
-**Seven of eight acceptance criteria pass. The eighth fails, and it is decisive.**
+### Research evidence
 
-| Criterion | Observed | Threshold | |
-|---|---:|---:|---|
-| OOS Sharpe | 1.2559 | ≥ 0.50 | PASS |
-| Bootstrap 5th percentile | 0.6836 | > 0 | PASS |
-| Deflated Sharpe Ratio | 0.9982 | ≥ 0.95 | PASS |
-| PBO | 0.0143 | ≤ 0.50 | PASS |
-| Excess CAGR vs benchmark | +4.81% | > 0 | PASS |
-| Survives 50bps costs | 1.1119 | ≥ 0.50 | PASS |
-| Positive excess years | 76.9% | ≥ 55% | PASS |
-| **Point-in-time universe** | **present-day snapshot** | point-in-time | **FAIL** |
+Use [docs/RESEARCH_VALIDATION.md](docs/RESEARCH_VALIDATION.md) as the authoritative corrected
+research report. Older headline figures in historical documentation are not evidence of a
+validated production strategy. Research metrics are historical observations, not forecasts.
 
-The universe is a present-day NIFTY 500 snapshot, so it contains **no company that failed**.
-A probe of 16 known Indian corporate failures found **13 reachable from the same vendor**
-with full history — RCOM −98.9%, GTLINFRA −87.2%, RELINFRA −81.1%, UNITECH −80.7%,
-JETAIRWAYS −80.2%. They are missing because of how the universe is built, not because the
-data is unavailable.
+### Release policy
 
-The selected signal is low-volatility, which is *specifically* exposed to this: a company
-heading for insolvency is frequently calm right up until it is not. A statistically
-convincing result measured on a survivor-only universe is a convincing description of the
-bias.
+Live order submission must remain blocked until all data, research, execution, risk, operational,
+regulatory and human-approval gates are independently satisfied. Do not change the default
+trading mode, bypass eligibility checks, or treat a successful deployment as permission to trade.
 
-**Machine learning: REJECTED.** LightGBM out-of-sample Sharpe 0.809 against the baseline's
-1.256 (−0.447), mean cross-sectional IC 0.0084 decaying to 0.0004 in the most recent fold.
-It does not earn its complexity.
-
-| | Status |
-|---|---|
-| Production model | **None** |
-| Live trading | **BLOCKED_INSUFFICIENT_DATA** — 22 of 31 gates failing |
-| Paper trading | **Working end to end** (see below) |
-| Long-term sleeve | **Unvalidatable** — no point-in-time fundamentals |
-| Intraday sleeve | **Unvalidatable** — daily bars only, no intraday feed |
-
-Full evidence: **[docs/RESEARCH_VALIDATION.md](docs/RESEARCH_VALIDATION.md)**
-
-### What *is* verified
-
-Paper trading runs end to end through the production dependency graph: market data → signal
-→ allocation → risk → eligibility → order manager → broker → persistence → reconciliation →
-API → frontend. Restart, idempotency, reconciliation, the kill switch and every risk gate are
-covered by tests that assert refusals, not just successes.
-
-Earlier adversarial audits found and fixed defects that would have lost money — regime
-detection that had no effect on allocation, user risk caps that did not bind, an intraday
-book that would never have squared off on a UTC server, long-term decisions driven by an
-unseeded RNG, and an original test suite that imported **zero** production modules.
-
-Read **[docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md)** before interpreting any number this
-codebase produces.
+See [docs/PRODUCTION_READINESS_AUDIT.md](docs/PRODUCTION_READINESS_AUDIT.md) for the current
+engineering audit and remediation sequence.
 
 ---
-
 ## What is AlgoDollar?
 
 AlgoDollar is a personal quantitative trading platform for the Indian equity markets (NSE).
