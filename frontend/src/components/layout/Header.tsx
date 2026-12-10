@@ -139,7 +139,9 @@ export function Header({ title }: HeaderProps) {
         <div className="w-px h-4 bg-border" />
 
         {/* WebSocket indicator */}
-        <div title={isConnected ? 'Live data connected' : 'Live data disconnected'}>
+        <div title={isConnected
+          ? 'Realtime transport connected; portfolio values are refreshed through REST'
+          : 'Realtime transport disconnected; REST data continues to refresh'}>
           {isConnected ? (
             <Wifi className="w-3.5 h-3.5 text-profit" />
           ) : (
