@@ -45,7 +45,7 @@ export function useWebSocket<T = unknown>(
     // cascading re-render the old synchronous setError caused.
     const unlistenConnection = wsClient.onConnectionChange((connected) => {
       setIsConnected(connected);
-      setError(connected ? null : 'WebSocket disconnected — live data may be stale');
+      setError(connected ? null : 'Realtime event channel disconnected; REST data continues to refresh');
     });
 
     // Subscribe to channel
