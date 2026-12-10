@@ -10,7 +10,7 @@ from app.database.models import User
 from app.database.session import async_session_maker, engine
 
 
-async def _create_operator(email: str, password: str) -> None:
+async def _create_operator(email: str, password: str) -> int:
     normalized_email = email.strip().lower()
     if not normalized_email or "@" not in normalized_email:
         raise ValueError("Enter a valid email address.")
@@ -24,14 +24,14 @@ async def _create_operator(email: str, password: str) -> None:
         if existing.scalar_one_or_none() is not None:
             raise ValueError("An account with that email already exists.")
 
-        session.add(
-            User(
-                email=normalized_email,
-                hashed_password=hash_password(password),
-                is_active=True,
-            )
+        user = User(
+            email=normalized_email,
+            hashed_password=hash_password(password),
+            is_active=True,
         )
+        session.add(user)
         await session.commit()
+        return int(user.id)
 
 
 def main() -> None:
@@ -43,13 +43,14 @@ def main() -> None:
         raise SystemExit("Passwords do not match.")
 
     try:
-        asyncio.run(_create_operator(email, password))
+        user_id = asyncio.run(_create_operator(email, password))
     except Exception as exc:
         raise SystemExit(f"Could not create operator account: {exc}") from exc
     finally:
         asyncio.run(engine.dispose())
 
-    print(f"Operator account created for {email.lower()}.")
+    print(f"Operator account created for {email.lower()} (user ID: {user_id}).")
+    print(f"Set OPERATOR_USER_ID={user_id} in the backend environment before deployment.")
 
 
 if __name__ == "__main__":
