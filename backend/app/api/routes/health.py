@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.security import get_current_operator
 from app.database.session import get_async_session
 
 router = APIRouter()
@@ -130,6 +131,7 @@ async def health(
 @router.get("/detailed", response_model=DetailedHealthResponse)
 async def health_detailed(
     request: Request,
+    current_user=Depends(get_current_operator),
     session: AsyncSession = Depends(get_async_session),
 ) -> DetailedHealthResponse:
     db_status = await _check_db(session)
