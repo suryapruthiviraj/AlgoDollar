@@ -139,6 +139,23 @@ async def get_current_user(
     return await get_user_from_token(session_token, session)
 
 
+async def get_current_operator(
+    current_user=Depends(get_current_user),
+):
+    """Restrict global operational data and risk-increasing controls to one operator."""
+    if settings.operator_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="OPERATOR_USER_ID is not configured",
+        )
+    if int(current_user.id) != settings.operator_user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Operator permission required",
+        )
+    return current_user
+
+
 async def get_current_active_user(
     current_user=Depends(get_current_user),
 ):
