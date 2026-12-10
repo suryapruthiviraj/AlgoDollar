@@ -237,11 +237,97 @@ export interface CostModel {
   totalRoundTripBps: number;
 }
 
+type BackendUserSettings = {
+  userId: number;
+  monthlyCapital: number;
+  riskTolerance: 'low' | 'medium' | 'high';
+  maxDrawdownPct: number;
+  intradayEnabled: boolean;
+  swingEnabled: boolean;
+  longtermEnabled: boolean;
+  maxPositions: number;
+  maxSectorExposurePct: number;
+  maxSingleStockPct: number;
+  cashReservePct: number;
+  autoExecutionEnabled: boolean;
+  paperTradingMode: boolean;
+  killSwitchActive: boolean;
+  updatedAt: string;
+};
+
+const DEFAULT_RISK_LIMITS: UserSettings['riskLimits'] = {
+  maxPortfolioDrawdown: 15,
+  maxDailyLoss: 5000,
+  maxWeeklyLoss: 15000,
+  maxMonthlyLoss: 40000,
+  maxPositionSize: 10,
+  maxSectorConcentration: 25,
+  maxCorrelation: 0.8,
+  intradayMaxPositions: 3,
+  swingMaxPositions: 8,
+  longtermMaxPositions: 20,
+  rebalancingThreshold: 5,
+};
+
+function toUiSettings(raw: BackendUserSettings): UserSettings {
+  return {
+    // Live trading is deliberately not user-selectable. The runtime's trading
+    // mode is deployment configuration and is not changed by this endpoint.
+    tradingMode: 'PAPER',
+    monthlyCapital: raw.monthlyCapital,
+    riskTolerance: raw.riskTolerance.toUpperCase() as UserSettings['riskTolerance'],
+    strategies: {
+      intraday: raw.intradayEnabled,
+      swing: raw.swingEnabled,
+      longterm: raw.longtermEnabled,
+    },
+    autoExecution: raw.autoExecutionEnabled,
+    riskLimits: {
+      ...DEFAULT_RISK_LIMITS,
+      maxPortfolioDrawdown: raw.maxDrawdownPct * 100,
+      maxPositionSize: raw.maxSingleStockPct * 100,
+      maxSectorConcentration: raw.maxSectorExposurePct * 100,
+    },
+    sectorLimits: {},
+    rebalancingThreshold: DEFAULT_RISK_LIMITS.rebalancingThreshold,
+    notifications: {
+      riskAlerts: true,
+      tradeExecutions: true,
+      dailySummary: true,
+      weeklyReport: true,
+    },
+    killSwitchActive: raw.killSwitchActive,
+  };
+}
+
+function toBackendSettings(settings: Partial<UserSettings>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  if (settings.monthlyCapital !== undefined) payload.monthlyCapital = settings.monthlyCapital;
+  if (settings.riskTolerance !== undefined) payload.riskTolerance = settings.riskTolerance.toLowerCase();
+  if (settings.strategies?.intraday !== undefined) payload.intradayEnabled = settings.strategies.intraday;
+  if (settings.strategies?.swing !== undefined) payload.swingEnabled = settings.strategies.swing;
+  if (settings.strategies?.longterm !== undefined) payload.longtermEnabled = settings.strategies.longterm;
+  if (settings.autoExecution !== undefined) payload.autoExecutionEnabled = settings.autoExecution;
+  if (settings.riskLimits?.maxPortfolioDrawdown !== undefined) {
+    payload.maxDrawdownPct = settings.riskLimits.maxPortfolioDrawdown / 100;
+  }
+  if (settings.riskLimits?.maxPositionSize !== undefined) {
+    payload.maxSingleStockPct = settings.riskLimits.maxPositionSize / 100;
+  }
+  if (settings.riskLimits?.maxSectorConcentration !== undefined) {
+    payload.maxSectorExposurePct = settings.riskLimits.maxSectorConcentration / 100;
+  }
+  // Do not forward tradingMode, paperTradingMode, killSwitchActive or
+  // unsupported UI-only limits through the general settings endpoint.
+  return payload;
+}
+
 export const settingsApi = {
-  get: () => get<UserSettings>('/api/v1/settings'),
-  update: (settings: Partial<UserSettings>) => put<UserSettings>('/api/v1/settings', settings),
-  toggleKillSwitch: (active: boolean) =>
-    post<{ active: boolean }>('/api/v1/settings/kill-switch', { active }),
+  get: async () => toUiSettings(await get<BackendUserSettings>('/api/v1/settings')),
+  update: async (settings: Partial<UserSettings>) =>
+    toUiSettings(await put<BackendUserSettings>('/api/v1/settings', toBackendSettings(settings))),
+  toggleKillSwitch: (activate: boolean) =>
+    post<{ killSwitchActive: boolean; message: string }>('/api/v1/settings/kill-switch', { activate }),
   getCostModel: () => get<CostModel>('/api/v1/settings/cost-model'),
 };
 
