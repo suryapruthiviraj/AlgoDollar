@@ -30,8 +30,9 @@ or a backtest does not establish production trading readiness.
 - The latest corrected research report records **NOT VALIDATED**. Aggregate statistics do not
   override its failed year-consistency criterion, bear-market weakness, drawdown and remaining
   data limitations.
-- The latest observed Backend CI run failed: mypy reported 17 errors and two tests failed.
-  Security scanning, Docker build and the dedicated safety-gates workflow passed for that run.
+- The baseline `main` branch CI run reported 17 mypy errors and two failing tests. The hardening branch contains fixes and deterministic tests, but its latest Actions run must pass before those fixes are accepted.
+- The current branch has added cookie-based login and operator authorization. Private WebSocket channels remain disabled until their events can be scoped to individual users.
+- The frontend dependency audit still has critical/high findings; dependency remediation is not complete.
 
 ### Research evidence
 
@@ -67,7 +68,7 @@ recent strategy performance, and risk budget — never as a fixed percentage spl
 ## Architecture
 
 ```
-Browser  <-->  Next.js 15 (TypeScript + Tailwind)
+Browser  <-->  Next.js 16 (TypeScript + Tailwind)
                       |
                FastAPI (Python 3.11)
               /        |         \
@@ -85,13 +86,13 @@ Browser  <-->  Next.js 15 (TypeScript + Tailwind)
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15, TypeScript, Tailwind CSS |
-| Backend API | FastAPI 0.115, Python 3.11 |
+| Frontend | Next.js 16, TypeScript, Tailwind CSS |
+| Backend API | FastAPI 0.141.1, Python 3.11 |
 | Database | PostgreSQL 16 (primary), SQLite (tests) |
 | Cache / Broker | Redis 7 |
 | Task Queue | Celery + Redis |
 | Quant Engine | pandas, numpy, scipy, scikit-learn, LightGBM |
-| Broker API | Zerodha Kite Connect v5 |
+| Broker API | Zerodha Kite Connect 5.2.2 (adapter present; live session not verified) |
 
 ---
 
@@ -128,14 +129,19 @@ conservative multiplier (0.25x full Kelly by default). The `RiskEngine` enforces
 - Walk-forward validation: training window slides forward, OOS is never contaminated
 - Mandatory look-ahead bias checks
 
-### Paper Trading with Live Prices
-The `PaperBroker` subscribes to live Zerodha WebSocket ticks and simulates
-order fills using bid-ask spread estimates — giving realistic paper P&L without
-risking real capital.
+### Paper Execution — Data Limitations Apply
+The `PaperBroker` simulates fills, but the current default runtime is not a
+verified live-price paper-trading system. The regular market-data adapter is
+Yahoo-backed daily OHLCV, and the intraday loop uses a clearly labelled mock
+tick feed. A live KiteTicker session and real-data paper campaign have not
+been validated.
 
 ### Emergency Kill Switch
-A single API call or environment variable flip halts ALL order submission
-immediately. The kill switch is checked as the first validation gate.
+The execution safety layer checks a shared kill-switch store and fails closed
+when that store cannot be read. Activating the switch blocks new automated
+order submissions. It does **not** cancel existing pending broker orders or
+close open positions. Releasing it requires the configured operator account
+and typed confirmation in the UI.
 
 ### 16-Page Professional Dashboard
 - Portfolio overview with real-time P&L
@@ -175,18 +181,16 @@ Cash in the reserve earns Zerodha's liquid fund returns (optional integration).
 
 ---
 
-## Live Trading: DISABLED by Default
+## Live Trading: BLOCKED
 
-Live trading requires ALL of the following to be explicitly configured:
+Live order submission is not approved and must remain disabled. The repository
+does not currently provide a verified end-to-end live broker session, live
+market-data pipeline, validated strategy, complete operational controls or
+independent release evidence. Do not attempt to enable live mode by changing
+environment variables or bypassing eligibility checks.
 
-1. `TRADING_MODE=live` in `.env` (not `paper`)
-2. `ZERODHA_API_KEY` and `ZERODHA_API_SECRET` set to real credentials
-3. A valid daily access token (obtained via the `/api/v1/auth/kite/login` flow)
-4. `LIVE_TRADING_ENABLED=true` (separate flag — both must be set)
-5. Static IP whitelisted in your Kite Connect app
-
-**DO NOT enable live trading without thoroughly understanding the risks.**
-
+The only acceptable next milestone is reliable, real-data paper trading followed
+by independent strategy, risk, broker/compliance and operational review.
 ---
 
 ## Zerodha Setup
