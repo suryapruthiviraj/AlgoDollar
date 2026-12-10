@@ -22,7 +22,7 @@ async def test_current_user_accepts_httponly_session_cookie() -> None:
     token = create_access_token(subject=42)
     request = SimpleNamespace(cookies={"algodollar_session": token})
 
-    resolved = await get_current_user(request, token=None, session=FakeSession(user))
+    resolved = await get_current_user(request, credentials=None, session=FakeSession(user))
     assert resolved is user
 
 
@@ -30,7 +30,7 @@ async def test_current_user_accepts_httponly_session_cookie() -> None:
 async def test_current_user_rejects_missing_session() -> None:
     request = SimpleNamespace(cookies={})
     with pytest.raises(HTTPException) as exc:
-        await get_current_user(request, token=None, session=FakeSession(None))
+        await get_current_user(request, credentials=None, session=FakeSession(None))
     assert exc.value.status_code == 401
 
 
