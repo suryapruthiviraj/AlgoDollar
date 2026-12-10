@@ -526,12 +526,13 @@ async def _finish_session_trades(
     buys: Dict[str, List[dict]] = {}
     sells: Dict[str, List[dict]] = {}
     for f in fills:
-        (buys if f["txn"] == TransactionType.BUY.value else sells) \
-            .setdefault(f["symbol"], []).append(f)
-    for b in buys.values():
-        b.sort(key=lambda f: f["ts"])
-    for s in sells.values():
-        s.sort(key=lambda f: f["ts"])
+        symbol = str(f["symbol"])
+        target = buys if f["txn"] == TransactionType.BUY.value else sells
+        target.setdefault(symbol, []).append(f)
+    for buy_fills in buys.values():
+        buy_fills.sort(key=lambda f: f["ts"])
+    for sell_fills in sells.values():
+        sell_fills.sort(key=lambda f: f["ts"])
 
     trades: List[TradeRecord] = []
     for sym in sorted(set(buys) | set(sells)):
