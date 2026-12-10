@@ -383,7 +383,9 @@ export interface SystemHealth {
 
 // ─── User Settings ────────────────────────────────────────────────────────────
 export interface UserSettings {
+  /** Runtime mode is deployment-controlled; the UI currently supports paper only. */
   tradingMode: 'PAPER' | 'LIVE';
+  killSwitchActive: boolean;
   monthlyCapital: number;
   riskTolerance: 'LOW' | 'MEDIUM' | 'HIGH';
   strategies: {
