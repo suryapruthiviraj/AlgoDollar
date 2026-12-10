@@ -12,7 +12,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from app.core.rate_limit import limiter
 
 from app.api.routes import api_router
 from app.core.config import settings
@@ -23,8 +22,9 @@ from app.core.exceptions import (
     RiskLimitExceededError,
 )
 from app.core.logging import setup_logging
-from app.database.session import async_session_maker, engine, migration_status, verify_schema
+from app.core.rate_limit import limiter
 from app.core.security import get_user_from_token
+from app.database.session import async_session_maker, engine, migration_status, verify_schema
 from app.realtime import ChannelHub, TickPublisher, websocket_endpoint
 
 logger = structlog.get_logger(__name__)
