@@ -40,3 +40,23 @@ def test_deployed_environment_accepts_unique_secret() -> None:
         secret_key="a-unique-deployment-secret-with-more-than-32-bytes",
     )
     assert settings.app_env == "paper"
+
+def test_deployed_environment_rejects_example_env_secret() -> None:
+    with pytest.raises(ValidationError, match="non-placeholder"):
+        Settings(
+            _env_file=None,
+            app_env="paper",
+            trading_mode="paper",
+            secret_key="change_this_to_a_secure_random_string_at_least_32_chars",
+            operator_user_id=42,
+        )
+
+
+def test_deployed_environment_requires_operator_id() -> None:
+    with pytest.raises(ValidationError, match="OPERATOR_USER_ID"):
+        Settings(
+            _env_file=None,
+            app_env="paper",
+            trading_mode="paper",
+            secret_key="a-unique-deployment-secret-with-more-than-32-bytes",
+        )
