@@ -198,6 +198,32 @@ def test_endpoint_ping_pong_and_subscribe_contract():
     assert subscribed["rejected"] == ["nonsense-channel"]
 
 
+def test_endpoint_restricts_subscriptions_to_explicitly_allowed_channels():
+    hub = ChannelHub()
+    ws = FakeSocket(
+        incoming=[
+            json.dumps(
+                {
+                    "type": "subscribe",
+                    "channels": ["ticks", "orders", "portfolio", "system"],
+                }
+            )
+        ]
+    )
+
+    asyncio.run(
+        websocket_endpoint(
+            ws,
+            hub,
+            allowed_channels={"ticks", "system"},
+        )
+    )
+
+    subscribed = ws.send_payloads()[0]
+    assert subscribed["channels"] == ["system", "ticks"]
+    assert subscribed["rejected"] == ["orders", "portfolio"]
+
+
 def test_endpoint_list_returns_current_subscriptions():
     hub = ChannelHub()
     ws = FakeSocket(incoming=[json.dumps({"type": "list"})])
