@@ -530,11 +530,11 @@ export interface AuditLog {
 }
 
 // ─── WebSocket Messages ───────────────────────────────────────────────────────
-export interface WsMessage<T = unknown> {
-  channel: string;
+export interface WsMessage<T = Record<string, unknown>> {
   type: string;
-  data: T;
-  timestamp: string;
+  timestamp?: string;
+  payload?: T;
+  [key: string]: unknown;
 }
 
 export interface PortfolioUpdateMessage {
