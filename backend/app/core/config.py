@@ -69,6 +69,9 @@ class Settings(BaseSettings):
     secret_key: str = "change-me-in-production-at-least-32-chars-long"
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24  # 24 hours
+    # Explicit operator identity for global audit access and kill-switch release.
+    # Set this to the ID printed by scripts.create_operator after provisioning.
+    operator_user_id: Optional[int] = None
 
     # ── CORS ──────────────────────────────────────────────────────────────────
     cors_origins: list[str] = [
