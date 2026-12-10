@@ -282,19 +282,26 @@ pytest tests/ -v --cov=app --cov-report=term-missing
 
 | Variable | Default | Description |
 |---|---|---|
-| `DATABASE_URL` | (required) | PostgreSQL connection string |
-| `REDIS_URL` | `redis://redis:6379/0` | Redis connection string |
-| `SECRET_KEY` | (required) | JWT signing secret — generate with `openssl rand -hex 32` |
-| `TRADING_MODE` | `paper` | `paper` or `live` |
-| `LIVE_TRADING_ENABLED` | `false` | Secondary live trading gate |
-| `ZERODHA_API_KEY` | `` | Kite Connect API key |
-| `ZERODHA_API_SECRET` | `` | Kite Connect API secret |
-| `ZERODHA_REDIRECT_URL` | `http://localhost:8000/api/v1/auth/kite/callback` | OAuth callback |
-| `MAX_PORTFOLIO_LOSS_PCT` | `0.15` | Kill at 15% portfolio drawdown |
-| `MAX_SINGLE_POSITION_PCT` | `0.10` | Max 10% in one stock |
-| `KILL_SWITCH` | `false` | Master trading halt |
-| `LOG_LEVEL` | `INFO` | Logging verbosity |
-| `ENVIRONMENT` | `development` | `development`, `staging`, `production` |
+| `APP_ENV` | `development` | `development`, `test`, `staging`, `paper` or `live` |
+| `DATABASE_URL` | local PostgreSQL URL | Async PostgreSQL connection |
+| `REDIS_URL` | `redis://localhost:6379/0` | Shared order and kill-switch store |
+| `SECRET_KEY` | development placeholder | JWT signing secret; deployed environments require a unique secret of at least 32 bytes |
+| `OPERATOR_USER_ID` | unset | Required for paper/staging/live; ID printed by the operator bootstrap script |
+| `TRADING_MODE` | `paper` | Keep `paper`; live mode is not approved |
+| `AUTO_TRADE_ENABLED` | `false` | Explicit paper auto-trader opt-in; keep disabled during setup |
+| `INTRADAY_ENABLED` | `false` | Intraday sleeve opt-in; keep disabled during setup |
+| `KITE_API_KEY` | empty | Reserved for the incomplete Zerodha integration |
+| `KITE_API_SECRET` | empty | Reserved for the incomplete Zerodha integration |
+| `KITE_ACCESS_TOKEN` | empty | Daily token; live session lifecycle is not yet integrated |
+| `KITE_REDIRECT_URL` | localhost callback | Reserved for the incomplete Kite login flow |
+| `CORS_ORIGINS` | localhost frontend | Explicit allowed browser origins |
+| `MAX_DAILY_LOSS_PCT` | `0.02` | Daily loss threshold |
+| `MAX_PORTFOLIO_DRAWDOWN_PCT` | `0.15` | Portfolio drawdown threshold |
+| `LOG_LEVEL` | `INFO` | Application logging level |
+
+Do not add unsupported variables such as `LIVE_TRADING_ENABLED` and assume they
+control the runtime. Configuration is defined in `backend/app/core/config.py`;
+the live-trading eligibility gate remains independent and blocked.
 
 ---
 
