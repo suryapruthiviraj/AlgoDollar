@@ -1,8 +1,8 @@
 'use client';
 
-import { Bell, Wifi, WifiOff } from 'lucide-react';
+import { Bell, LogOut, Wifi, WifiOff } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { portfolioApi, healthApi, notificationsApi } from '@/lib/api';
+import { authApi, portfolioApi, healthApi, notificationsApi } from '@/lib/api';
 import { useRealTimePortfolio } from '@/hooks/usePortfolio';
 import { format } from 'date-fns';
 import { clsx } from 'clsx';
@@ -149,6 +149,19 @@ export function Header({ title }: HeaderProps) {
 
         {/* System health */}
         <SystemHealthDot />
+
+        {/* Sign out */}
+        <button
+          type="button"
+          aria-label="Sign out"
+          title="Sign out"
+          onClick={() => {
+            void authApi.logout().finally(() => window.location.assign('/login'));
+          }}
+          className="p-1 text-muted hover:text-text-primary transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+        </button>
 
         {/* Notifications */}
         <button className="relative p-1 text-muted hover:text-text-primary transition-colors">
