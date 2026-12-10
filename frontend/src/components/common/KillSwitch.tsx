@@ -21,7 +21,6 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['settings'] });
       queryClient.invalidateQueries({ queryKey: ['system-health'] });
-      queryClient.invalidateQueries({ queryKey: ['system-health'] });
       setShowModal(false);
       setConfirmText('');
     },
