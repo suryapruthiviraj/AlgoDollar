@@ -79,7 +79,7 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
         """Never start a deployed environment with the example JWT signing key."""
-        if self.app_env in {"staging", "live"}:
+        if self.app_env in {"paper", "staging", "live"} or self.trading_mode == "live":
             placeholder = "change-me-in-production-at-least-32-chars-long"
             if self.secret_key == placeholder or len(self.secret_key.encode("utf-8")) < 32:
                 raise ValueError(
