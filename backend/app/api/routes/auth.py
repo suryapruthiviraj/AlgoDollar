@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.security import create_access_token, verify_password
+from app.core.rate_limit import limiter
 from app.database.models import User
 from app.database.session import get_async_session
 
@@ -20,7 +21,9 @@ class SessionResponse(BaseModel):
 
 
 @router.post("/token", response_model=SessionResponse)
+@limiter.limit("5/minute")
 async def create_session(
+    request: Request,
     response: Response,
     credentials: OAuth2PasswordRequestForm = Depends(),
     session: AsyncSession = Depends(get_async_session),
