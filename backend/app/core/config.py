@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -75,6 +75,17 @@ class Settings(BaseSettings):
         "http://localhost:3000",
         "http://localhost:5173",
     ]
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        """Never start a deployed environment with the example JWT signing key."""
+        if self.app_env in {"staging", "live"}:
+            placeholder = "change-me-in-production-at-least-32-chars-long"
+            if self.secret_key == placeholder or len(self.secret_key.encode("utf-8")) < 32:
+                raise ValueError(
+                    "SECRET_KEY must be a unique secret of at least 32 bytes in staging/live"
+                )
+        return self
 
     @field_validator("cors_origins", mode="before")
     @classmethod
