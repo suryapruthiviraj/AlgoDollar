@@ -91,7 +91,7 @@ Each gate must reference reproducible evidence: a test run, redacted broker sess
 
 This audit uses repository source and recorded GitHub Actions evidence. It does not include access to the user's Zerodha account, paid data subscriptions, deployment environment, static IP, secret manager, broker approval or regulatory/legal advice. Those external dependencies cannot be completed by editing repository files alone.
 
-## Implementation update — Phase 1 first batch
+## Implementation update — Phase 1
 
 The following changes have been implemented on `production-hardening-phase-1` after the baseline audit:
 
@@ -102,19 +102,24 @@ The following changes have been implemented on `production-hardening-phase-1` af
 - The kill switch requires typed confirmation before release. A release that cannot be confirmed by the execution store is represented as still active in the database/API response.
 - The kill-switch UI no longer claims that pending orders are cancelled or that open positions are closed by this control.
 - Health reporting now treats an unavailable/unreadable kill-switch store as active and marks the service degraded when the database, Redis or kill-switch store is unavailable. Detailed health no longer returns the database host.
-- Staging, paper-deployment and live configurations reject the example JWT secret; live trading also rejects it regardless of APP_ENV.
-- Regression tests were added for kill-switch request contract/release behavior, production secret validation and fail-closed health reporting.
+- Staging, paper-deployment and live configurations reject example/placeholder JWT secrets and require an explicit `OPERATOR_USER_ID`.
+- Added rate-limited login/logout endpoints using HttpOnly, SameSite=Strict cookies; the frontend no longer stores session JWTs in localStorage.
+- Added a trusted-shell operator account bootstrap command; public registration is not exposed.
+- WebSocket connections now require a valid session cookie. Only market-wide `ticks`, `bars` and `system` channels are exposed until private publishers can be safely scoped per user.
+- Audit endpoints and detailed operational health require the configured operator identity. Only that operator can release the global kill switch; authenticated users may activate it.
+- Frontend WebSocket message/subscription shapes now match the backend contract. Portfolio values continue through authenticated REST polling; private portfolio events are not sent over the shared socket.
+- Regression tests were added for cookie authentication, operator authorization, WebSocket channel restrictions, kill-switch request/release behavior, production secret validation and fail-closed health reporting.
+- Fixed the known backend mypy issues and made the two previously failing tests deterministic/accurate; the current CI run is the acceptance evidence, not this source edit alone.
+- Upgraded PyJWT, AnyIO and the Zerodha SDK. The remaining Autobahn advisory is documented as a narrow exception for the SDK's outbound client-only use. Frontend dependency vulnerabilities remain open.
 
 ### Not yet completed
 
-This batch is not a security sign-off and does not make the platform production-ready. The following blockers remain open:
+This implementation is still not a security sign-off and does not make the platform production-ready. Remaining blockers:
 
-1. Authentication issuance and account bootstrap are incomplete; the configured OAuth2 token URL has no registered login route.
-2. WebSocket connections are not yet authenticated and private channels are not yet user-scoped.
-3. Audit endpoints still need authenticated access and proper account-level scoping.
-4. The settings endpoint and execution kill-switch store still need end-to-end integration tests against Redis failures and concurrent requests.
-5. The known backend mypy errors and two failing tests remain to be fixed.
-6. Dependency updates and a regenerated frontend lockfile remain outstanding.
-7. Real Zerodha session integration, live market-data ingestion and production operations remain unimplemented.
+1. Private WebSocket channels need true per-user event scoping before portfolio/order/risk/audit streaming can be re-enabled.
+2. Kill-switch behaviour still needs end-to-end tests against real Redis failures, concurrent activation/release and process restart.
+3. The frontend npm audit still reports critical/high vulnerabilities; a patched lockfile has not yet been generated and verified.
+4. The current GitHub Actions run must finish successfully for backend, frontend, safety and Docker checks; the Python dependency exception must remain narrow and documented.
+5. Zerodha live session verification, real market-data ingestion, real-data paper trading, strategy evidence and production operations remain unimplemented.
 
 The branch has not been merged. Live order submission remains blocked.
