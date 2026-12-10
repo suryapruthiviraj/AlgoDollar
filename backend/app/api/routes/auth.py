@@ -7,8 +7,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.security import create_access_token, verify_password
 from app.core.rate_limit import limiter
+from app.core.security import create_access_token, verify_password
 from app.database.models import User
 from app.database.session import get_async_session
 
