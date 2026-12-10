@@ -67,7 +67,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
 from datetime import time as dtime
 from pathlib import Path
-from typing import Any, Callable, Iterable, Optional, Protocol, Sequence
+from typing import Callable, Iterable, Optional, Protocol, Sequence
 from zoneinfo import ZoneInfo
 
 import pandas as pd
