@@ -7,7 +7,9 @@ export type ChannelName = 'ticks' | 'bars' | 'system';
 
 export type ChannelCallback<T = unknown> = (data: T) => void;
 
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8000/ws';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const DEFAULT_WS_URL = `${API_URL.replace(/^http/, 'ws').replace(/\/$/, '')}/ws`;
+const WS_URL = process.env.NEXT_PUBLIC_WS_URL || DEFAULT_WS_URL;
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const MAX_RECONNECT_ATTEMPTS = 5;
 const BASE_RECONNECT_DELAY_MS = 1_000;
@@ -25,7 +27,10 @@ class WebSocketClient {
   // ─── Connection ─────────────────────────────────────────────────────────────
   connect(url?: string): void {
     if (url) this.url = url;
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) return;
+    if (
+      this.ws &&
+      (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)
+    ) return;
 
     this.isIntentionallyClosed = false;
     this._createConnection();
@@ -60,6 +65,11 @@ class WebSocketClient {
     console.log(`[WS] Closed: code=${event.code}`);
     this._stopHeartbeat();
     this._notifyConnectionListeners(false);
+
+    if (event.code === 4401 && typeof window !== 'undefined') {
+      window.location.assign('/login');
+      return;
+    }
 
     if (!this.isIntentionallyClosed) {
       this._scheduleReconnect();
