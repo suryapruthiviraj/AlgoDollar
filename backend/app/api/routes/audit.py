@@ -27,9 +27,9 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
-import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
+import structlog
 
 from app.core.config import settings
 from app.core.security import get_current_operator
