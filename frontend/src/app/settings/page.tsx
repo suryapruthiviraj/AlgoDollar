@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Header } from '@/components/layout/Header';
 import { KillSwitch } from '@/components/common/KillSwitch';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -302,7 +302,7 @@ export default function SettingsPage() {
           <FieldRow label="Max Portfolio Drawdown" description="Halt all trading when portfolio drawdown exceeds this">
             <NumberInput value={localSettings.riskLimits.maxPortfolioDrawdown} onChange={(v) => setRisk('maxPortfolioDrawdown', v)} min={1} max={50} step={0.5} suffix="%" />
           </FieldRow>
- 
+
           <FieldRow label="Max Position Size" description="Max % of portfolio in a single position">
             <NumberInput value={localSettings.riskLimits.maxPositionSize} onChange={(v) => setRisk('maxPositionSize', v)} min={1} max={50} step={0.5} suffix="%" />
           </FieldRow>
@@ -323,7 +323,7 @@ export default function SettingsPage() {
               <FieldRow label="Max Sector Concentration">
                 <NumberInput value={localSettings.riskLimits.maxSectorConcentration} onChange={(v) => setRisk('maxSectorConcentration', v)} min={5} max={60} step={5} suffix="%" />
               </FieldRow>
- 
+
             </div>
           )}
         </div>
