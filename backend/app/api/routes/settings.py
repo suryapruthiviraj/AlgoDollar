@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import get_current_user
 from app.database.models import AuditLog, RiskEvent, User, UserSettings
 from app.database.session import get_async_session
@@ -98,7 +99,25 @@ async def _get_or_create_settings(
     return us
 
 
-def _settings_to_out(us: UserSettings) -> UserSettingsOut:
+def _runtime_kill_switch_active(request: Request) -> bool:
+    """Read the shared execution store; unknown state is treated as active."""
+    stack = getattr(request.app.state, "execution_stack", None)
+    store = getattr(stack, "kill_switch_store", None)
+    if store is None:
+        return True
+    try:
+        value = store.get("kill_switch")
+        if isinstance(value, bytes):
+            value = value.decode("utf-8", errors="replace")
+        return str(value).strip().lower() not in {"", "0", "false", "no", "off", "none"}
+    except Exception:
+        logger.exception("settings_kill_switch_read_failed")
+        return True
+
+
+def _settings_to_out(
+    us: UserSettings, *, kill_switch_active: Optional[bool] = None
+) -> UserSettingsOut:
     return UserSettingsOut(
         user_id=us.user_id,
         monthly_capital=float(us.monthly_capital),
@@ -113,7 +132,9 @@ def _settings_to_out(us: UserSettings) -> UserSettingsOut:
         cash_reserve_pct=us.cash_reserve_pct,
         auto_execution_enabled=us.auto_execution_enabled,
         paper_trading_mode=us.paper_trading_mode,
-        kill_switch_active=us.kill_switch_active,
+        kill_switch_active=(
+            us.kill_switch_active if kill_switch_active is None else kill_switch_active
+        ),
         updated_at=us.updated_at,
     )
 
@@ -127,16 +148,21 @@ def _effective_kill_switch_state(requested_active: bool, store_synced: bool) -> 
 
 @router.get("", response_model=UserSettingsOut)
 async def get_settings(
+    request: Request,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> UserSettingsOut:
     us = await _get_or_create_settings(current_user.id, session)
-    return _settings_to_out(us)
+    return _settings_to_out(
+        us,
+        kill_switch_active=_runtime_kill_switch_active(request),
+    )
 
 
 @router.put("", response_model=UserSettingsOut)
 async def update_settings(
     body: UserSettingsUpdate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> UserSettingsOut:
@@ -162,7 +188,10 @@ async def update_settings(
     session.add(audit)
 
     logger.info("settings_updated", user_id=current_user.id, changes=updates)
-    return _settings_to_out(us)
+    return _settings_to_out(
+        us,
+        kill_switch_active=_runtime_kill_switch_active(request),
+    )
 
 
 @router.post("/kill-switch", response_model=KillSwitchResponse)
@@ -172,6 +201,18 @@ async def toggle_kill_switch(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> KillSwitchResponse:
+    if not body.activate:
+        if settings.operator_user_id is None:
+            raise HTTPException(
+                status_code=503,
+                detail="OPERATOR_USER_ID must be configured before releasing the kill switch",
+            )
+        if current_user.id != settings.operator_user_id:
+            raise HTTPException(
+                status_code=403,
+                detail="Only the configured operator may release the kill switch",
+            )
+
     us = await _get_or_create_settings(current_user.id, session)
     us.kill_switch_active = body.activate
     await session.flush()
