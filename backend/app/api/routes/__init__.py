@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.routes.allocation import router as allocation_router
+from app.api.routes.auth import router as auth_router
 from app.api.routes.audit import router as audit_router
 from app.api.routes.health import router as health_router
 from app.api.routes.markets import router as markets_router
@@ -14,6 +15,7 @@ from app.api.routes.trades import router as trades_router
 api_router = APIRouter()
 
 api_router.include_router(health_router, prefix="/health", tags=["health"])
+api_router.include_router(auth_router, prefix="/auth", tags=["auth"])
 api_router.include_router(portfolio_router, prefix="/portfolio", tags=["portfolio"])
 api_router.include_router(allocation_router, prefix="/allocation", tags=["allocation"])
 api_router.include_router(trades_router, prefix="/trades", tags=["trades"])
