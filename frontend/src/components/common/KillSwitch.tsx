@@ -21,6 +21,7 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['settings'] });
       queryClient.invalidateQueries({ queryKey: ['system-health'] });
+      queryClient.invalidateQueries({ queryKey: ['system-health'] });
       setShowModal(false);
       setConfirmText('');
     },
@@ -69,6 +70,12 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
           {isActive ? 'Deactivate Kill Switch' : 'Activate Kill Switch'}
         </button>
       </div>
+
+      {toggle.isError && (
+        <p role="alert" className="text-xs text-loss">
+          Kill switch request failed. The server did not confirm the change; treat the execution state as unknown.
+        </p>
+      )}
 
       {/* Confirmation Modal */}
       {showModal && (
