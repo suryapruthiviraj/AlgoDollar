@@ -178,23 +178,49 @@ class TestRealStartupWiring:
             assert pipeline.universe, "the pipeline has an empty universe"
             assert pipeline.data is not None, "the pipeline has no price source"
 
-    async def test_a_cycle_is_not_started_on_a_timer(self):
-        """
-        Nothing schedules itself into placing orders.
+    def test_paper_auto_trader_requires_all_explicit_opt_ins(self):
+        """Startup may arm only an explicitly enabled paper/mock session."""
+        from types import SimpleNamespace
 
-        A cycle happens because something asked for one. This is checked
-        structurally because the failure mode — an app that starts trading by
-        itself on deploy — is not one to discover in production.
-        """
-        import pathlib
-        import re
+        from app.core.config import Settings
+        from app.main import _should_arm_paper_auto_trader
 
-        src = pathlib.Path("app/main.py").read_text()
-        assert not re.search(r"create_task|ensure_future|BackgroundTasks|add_job", src), (
-            "app/main.py schedules background work; a trading cycle must be "
-            "triggered explicitly, never by a timer installed at startup"
+        app_state = SimpleNamespace(
+            execution_stack=object(),
+            execution_service=object(),
         )
-        assert "run_once(" not in src, "startup runs a trading cycle by itself"
+        defaults = Settings(_env_file=None)
+        assert defaults.auto_trade_enabled is False
+        assert defaults.intraday_enabled is False
+        assert not _should_arm_paper_auto_trader(defaults, app_state)
+
+        opted_in = Settings(
+            _env_file=None,
+            trading_mode="paper",
+            auto_trade_enabled=True,
+            intraday_enabled=True,
+            tick_mode="mock",
+        )
+        assert _should_arm_paper_auto_trader(opted_in, app_state)
+
+        live = Settings(
+            _env_file=None,
+            trading_mode="live",
+            auto_trade_enabled=True,
+            intraday_enabled=True,
+            tick_mode="mock",
+            secret_key="unique-live-secret-that-is-long-enough-to-pass-validation",
+        )
+        assert not _should_arm_paper_auto_trader(live, app_state)
+
+        live_feed = Settings(
+            _env_file=None,
+            trading_mode="paper",
+            auto_trade_enabled=True,
+            intraday_enabled=True,
+            tick_mode="live",
+        )
+        assert not _should_arm_paper_auto_trader(live_feed, app_state)
 
     async def test_paper_is_the_default_trading_mode(self):
         """Never live unless someone explicitly asked for it."""
