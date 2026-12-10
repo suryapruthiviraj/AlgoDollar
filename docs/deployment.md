@@ -249,9 +249,13 @@ from a trusted deployment shell after applying database migrations:
 # From the repository root:
 alembic -c backend/alembic.ini upgrade head
 
-# Create an account; the script prompts for the password without echoing it:
+# Load the deployment environment, but temporarily use development mode so
+# bootstrap can run before OPERATOR_USER_ID has been assigned.
+set -a
+source .env
+set +a
 cd backend
-python -m scripts.create_operator
+APP_ENV=development TRADING_MODE=paper python -m scripts.create_operator
 ```
 
 The script prints the new database user ID. Set that value as
