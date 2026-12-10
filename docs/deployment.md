@@ -240,6 +240,31 @@ hcloud server describe algodollar-prod | grep "Public Net"
 
 ## 4. Environment Security
 
+### Operator account bootstrap and login
+
+The application does not expose public registration. Create the operator account
+from a trusted deployment shell after applying database migrations:
+
+```bash
+# From the repository root:
+alembic -c backend/alembic.ini upgrade head
+
+# Create an account; the script prompts for the password without echoing it:
+cd backend
+python -m scripts.create_operator
+```
+
+The script prints the new database user ID. Set that value as
+`OPERATOR_USER_ID` in the backend environment, then restart the backend.
+This ID is required for global audit access, detailed operational health and
+kill-switch release. Any authenticated user can activate the kill switch;
+only the configured operator can release it.
+
+Sign in through the frontend at `/login`. The server sets an HttpOnly,
+SameSite=Strict session cookie; the browser does not store the session token in
+localStorage. Use HTTPS in deployed environments so the cookie's Secure flag
+is enabled (`APP_ENV=paper|staging|live`). Keep CORS origins explicit.
+
 ### Required Security Practices
 
 1. **Never commit secrets**:
