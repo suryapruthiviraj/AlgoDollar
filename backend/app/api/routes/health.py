@@ -110,7 +110,11 @@ async def health(
 
     # A missing or unreadable safety store is a degraded service state. An
     # intentionally active kill switch is reported separately, not as failure.
-    healthy = db_status == "connected" and kill_switch_store_status == "connected"
+    healthy = (
+        db_status == "connected"
+        and redis_status == "connected"
+        and kill_switch_store_status == "connected"
+    )
 
     return HealthResponse(
         status="ok" if healthy else "degraded",
@@ -133,7 +137,11 @@ async def health_detailed(
     broker_status = await _check_broker()
     kill_switch, kill_switch_store_status = await _kill_switch_status(request)
 
-    all_ok = db_status == "connected" and kill_switch_store_status == "connected"
+    all_ok = (
+        db_status == "connected"
+        and redis_status == "connected"
+        and kill_switch_store_status == "connected"
+    )
 
     return DetailedHealthResponse(
         status="ok" if all_ok else "degraded",
