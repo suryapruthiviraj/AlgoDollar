@@ -24,10 +24,17 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
       setShowModal(false);
       setConfirmText('');
     },
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+      queryClient.invalidateQueries({ queryKey: ['system-health'] });
+    },
   });
 
   const isLive = tradingMode === 'LIVE';
-  const requiresConfirm = isLive && !isActive;
+  // Releasing the kill switch resumes the possibility of order submission,
+  // so it always requires explicit typed confirmation. Live activation would
+  // also require confirmation if that mode is ever made available.
+  const requiresConfirm = isActive || isLive;
   const canActivate = !requiresConfirm || confirmText === 'CONFIRM';
 
   return (
@@ -115,7 +122,7 @@ export function KillSwitch({ isActive, tradingMode = 'PAPER' }: KillSwitchProps)
             {requiresConfirm && (
               <div className="mb-4">
                 <p className="text-xs text-muted mb-2">
-                  Type <span className="font-mono font-bold text-text-primary">CONFIRM</span> to activate:
+                  Type <span className="font-mono font-bold text-text-primary">CONFIRM</span> to {isActive ? 'deactivate' : 'activate'}:
                 </p>
                 <input
                   type="text"
