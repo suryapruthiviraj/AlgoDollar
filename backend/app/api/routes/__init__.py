@@ -1,8 +1,8 @@
 from fastapi import APIRouter
 
 from app.api.routes.allocation import router as allocation_router
-from app.api.routes.auth import router as auth_router
 from app.api.routes.audit import router as audit_router
+from app.api.routes.auth import router as auth_router
 from app.api.routes.health import router as health_router
 from app.api.routes.markets import router as markets_router
 from app.api.routes.portfolio import router as portfolio_router
