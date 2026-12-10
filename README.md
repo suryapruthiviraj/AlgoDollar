@@ -247,26 +247,26 @@ the research validation report before interpreting backtest or paper results.
 ## Quick Start
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/yourhandle/algodollar.git
-cd algodollar
-
-# 2. Configure environment
+git clone https://github.com/suryapruthiviraj/AlgoDollar.git
+cd AlgoDollar
 cp .env.example .env
-# Edit .env — at minimum set SECRET_KEY to a random string
+# Replace SECRET_KEY with: openssl rand -hex 32
 
-# 3. Start all services (Docker Compose)
 make dev-up
-
-# 4. Run database migrations
 make migrate
 
-# 5. Access the dashboard
-open http://localhost:3000
+# Create the local operator account (the script prompts for credentials).
+docker compose exec -it backend python -m scripts.create_operator
+# Add the printed ID as OPERATOR_USER_ID in .env, then restart:
+docker compose restart backend
 
-# 6. Access the API docs
+open http://localhost:3000/login
 open http://localhost:8000/docs
 ```
+
+The dashboard requires the provisioned operator account. Public registration is
+not available. For deployed paper environments, also set `APP_ENV=paper`,
+a unique `SECRET_KEY`, and the printed `OPERATOR_USER_ID` before restarting.
 
 ### Running Tests
 
