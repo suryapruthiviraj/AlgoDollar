@@ -118,6 +118,11 @@ def _settings_to_out(us: UserSettings) -> UserSettingsOut:
     )
 
 
+def _effective_kill_switch_state(requested_active: bool, store_synced: bool) -> bool:
+    """A failed release remains active; an unconfirmed halt is never reported off."""
+    return requested_active or not store_synced
+
+
 # ── Routes ─────────────────────────────────────────────────────────────────────
 
 @router.get("", response_model=UserSettingsOut)
@@ -219,9 +224,8 @@ async def toggle_kill_switch(
     # Releasing a kill switch is a risk-increasing operation. If the execution
     # store cannot confirm the delete, preserve the active state in the database
     # and never tell the client that trading has resumed.
-    effective_active = body.activate
-    if not body.activate and not store_synced:
-        effective_active = True
+    effective_active = _effective_kill_switch_state(body.activate, store_synced)
+    if effective_active and not body.activate:
         us.kill_switch_active = True
         await session.flush()
         logger.error(
