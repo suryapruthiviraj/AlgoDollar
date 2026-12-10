@@ -32,6 +32,7 @@ jobs:
 
       - name: Apply non-breaking security updates to lockfile
         working-directory: frontend
+        continue-on-error: true
         run: npm audit fix --package-lock-only --legacy-peer-deps --no-fund
 
       - name: Capture audit result
