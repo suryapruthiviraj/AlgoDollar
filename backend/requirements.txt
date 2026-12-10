@@ -5,7 +5,7 @@ asyncpg==0.29.0
 alembic==1.14.0
 pydantic==2.10.3
 pydantic-settings==2.6.1
-PyJWT==2.13.0           # replaces python-jose: see app/core/security.py
+PyJWT==2.15.0           # replaces python-jose: see app/core/security.py
 redis==5.2.1
 pandas==2.2.3
 numpy==1.26.4
@@ -23,6 +23,6 @@ slowapi==0.1.9
 bcrypt==5.0.0            # used directly; passlib 1.7.4 is broken with bcrypt>=4.1
 cryptography==50.0.1   # PYSEC-2026-3552/3553/3554, GHSA-537c-gmf6-5ccf
 greenlet==3.1.1
-anyio==4.6.2
+anyio==4.14.2
 starlette==1.6.0        # PYSEC-2026-161/1941/1942/2280/2281/248/249
 pytz==2024.2
