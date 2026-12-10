@@ -50,9 +50,11 @@ async def _check_redis() -> str:
         import redis.asyncio as redis_asyncio
 
         redis = redis_asyncio.from_url(settings.redis_url, socket_connect_timeout=2)
-        await redis.ping()
-        await redis.aclose()
-        return "connected"
+        try:
+            await redis.ping()
+            return "connected"
+        finally:
+            await redis.aclose()
     except Exception:
         return "disconnected"
 
@@ -79,7 +81,6 @@ async def _check_broker() -> str:
         return "disconnected"
 
 
-@router.get("", response_model=HealthResponse)
 async def _kill_switch_status(request: Request) -> tuple[bool, str]:
     """Return (active, store_status); unknown state is always treated as active."""
     stack = getattr(request.app.state, "execution_stack", None)
@@ -88,8 +89,10 @@ async def _kill_switch_status(request: Request) -> tuple[bool, str]:
         return True, "unavailable"
     try:
         value = store.get("kill_switch")
-        active = value is not None and value not in (b"0", "0", b"false", "false", b"", "")
-        return bool(active), "connected"
+        if isinstance(value, bytes):
+            value = value.decode("utf-8", errors="replace")
+        active = str(value).strip().lower() not in {"", "0", "false", "no", "off", "none"}
+        return active, "connected"
     except Exception:
         logger.exception("health_kill_switch_read_failed")
         return True, "unavailable"
