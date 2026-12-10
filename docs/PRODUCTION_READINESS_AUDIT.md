@@ -90,3 +90,31 @@ Each gate must reference reproducible evidence: a test run, redacted broker sess
 ## Scope and limitations
 
 This audit uses repository source and recorded GitHub Actions evidence. It does not include access to the user's Zerodha account, paid data subscriptions, deployment environment, static IP, secret manager, broker approval or regulatory/legal advice. Those external dependencies cannot be completed by editing repository files alone.
+
+## Implementation update — Phase 1 first batch
+
+The following changes have been implemented on `production-hardening-phase-1` after the baseline audit:
+
+- Frontend kill-switch requests now use the backend's `activate` field and consume the backend's `kill_switch_active` response.
+- The settings screen reads the persisted kill-switch state and refuses to present editable settings when the settings request fails.
+- The settings UI no longer offers a user-level LIVE toggle. Runtime trading mode remains deployment-controlled.
+- The frontend settings API now explicitly maps the persisted flat backend settings schema to the nested UI model and only sends fields the backend actually persists.
+- The kill switch requires typed confirmation before release. A release that cannot be confirmed by the execution store is represented as still active in the database/API response.
+- The kill-switch UI no longer claims that pending orders are cancelled or that open positions are closed by this control.
+- Health reporting now treats an unavailable/unreadable kill-switch store as active and marks the service degraded when the database, Redis or kill-switch store is unavailable. Detailed health no longer returns the database host.
+- Staging, paper-deployment and live configurations reject the example JWT secret; live trading also rejects it regardless of APP_ENV.
+- Regression tests were added for kill-switch request contract/release behavior, production secret validation and fail-closed health reporting.
+
+### Not yet completed
+
+This batch is not a security sign-off and does not make the platform production-ready. The following blockers remain open:
+
+1. Authentication issuance and account bootstrap are incomplete; the configured OAuth2 token URL has no registered login route.
+2. WebSocket connections are not yet authenticated and private channels are not yet user-scoped.
+3. Audit endpoints still need authenticated access and proper account-level scoping.
+4. The settings endpoint and execution kill-switch store still need end-to-end integration tests against Redis failures and concurrent requests.
+5. The known backend mypy errors and two failing tests remain to be fixed.
+6. Dependency updates and a regenerated frontend lockfile remain outstanding.
+7. Real Zerodha session integration, live market-data ingestion and production operations remain unimplemented.
+
+The branch has not been merged. Live order submission remains blocked.
