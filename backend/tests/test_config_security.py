@@ -13,7 +13,7 @@ def test_development_allows_example_secret_for_local_tests() -> None:
 
 @pytest.mark.parametrize("app_env", ["paper", "staging", "live"])
 def test_deployed_environment_rejects_example_secret(app_env: str) -> None:
-    with pytest.raises(ValidationError, match="unique secret"):
+    with pytest.raises(ValidationError, match="non-placeholder secret"):
         Settings(
             _env_file=None,
             app_env=app_env,
@@ -38,6 +38,7 @@ def test_deployed_environment_accepts_unique_secret() -> None:
         app_env="paper",
         trading_mode="paper",
         secret_key="a-unique-deployment-secret-with-more-than-32-bytes",
+        operator_user_id=42,
     )
     assert settings.app_env == "paper"
 
