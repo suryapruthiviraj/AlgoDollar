@@ -292,8 +292,15 @@ class TestDailyPnlSummary:
         user_id = asyncio.run(get_or_create_system_user(migrated_sf))
         asyncio.run(_seed_book(migrated_sf, user_id))
 
+        # Freeze the worker's calendar dependency so this test does not
+        # change behavior as wall-clock time advances.
+        monkeypatch.setattr(
+            worker,
+            "_previous_trading_day",
+            lambda today=None: date.fromisoformat("2026-09-04"),
+        )
         result = worker.daily_pnl_summary.run()
-        assert result["day"] == "2026-09-04"  # previous trading day from today
+        assert result["day"] == "2026-09-04"
         assert result["mode"] == worker.settings.trading_mode
 
 
