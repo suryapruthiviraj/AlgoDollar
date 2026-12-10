@@ -178,7 +178,7 @@ class TestRealStartupWiring:
             assert pipeline.universe, "the pipeline has an empty universe"
             assert pipeline.data is not None, "the pipeline has no price source"
 
-    def test_paper_auto_trader_requires_all_explicit_opt_ins(self):
+    async def test_paper_auto_trader_requires_all_explicit_opt_ins(self):
         """Startup may arm only an explicitly enabled paper/mock session."""
         from types import SimpleNamespace
 
