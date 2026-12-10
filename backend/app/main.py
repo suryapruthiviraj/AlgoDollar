@@ -82,6 +82,18 @@ async def _fetch_base_prices(
     return base, used_fallback
 
 
+def _should_arm_paper_auto_trader(config: Any, app_state: Any) -> bool:
+    """Require every independent opt-in and paper-only runtime dependency."""
+    return bool(
+        config.auto_trade_enabled
+        and config.intraday_enabled
+        and config.tick_mode == "mock"
+        and not config.is_live_trading_enabled
+        and getattr(app_state, "execution_stack", None) is not None
+        and getattr(app_state, "execution_service", None) is not None
+    )
+
+
 # ── Lifespan ───────────────────────────────────────────────────────────────────
 
 @asynccontextmanager
@@ -234,14 +246,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     app.state.tick_feed = None
     app.state.tick_aggregator = None
 
-    autotrade_armed = (
-        settings.auto_trade_enabled
-        and settings.intraday_enabled
-        and settings.tick_mode == "mock"
-        and not settings.is_live_trading_enabled
-        and getattr(app.state, "execution_stack", None) is not None
-        and getattr(app.state, "execution_service", None) is not None
-    )
+    autotrade_armed = _should_arm_paper_auto_trader(settings, app.state)
     if autotrade_armed:
         try:
             from app.broker.tickdata import (
