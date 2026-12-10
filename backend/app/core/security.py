@@ -102,8 +102,14 @@ async def get_user_from_token(token: str, session: AsyncSession):
 
     payload = decode_access_token(token)
     subject = payload.get("sub")
+    if subject is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token payload",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     try:
-        user_id = int(subject)
+        user_id = int(str(subject))
     except (TypeError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
