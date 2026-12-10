@@ -233,7 +233,10 @@ No workflow requires or accepts live broker credentials.
 Stated rather than hidden.
 
 1. **Docker builds are NOT VERIFIED locally.** Docker Desktop is blocked by corporate policy on the development machine. No image size or build output has been invented. The Docker Build workflow on GitHub runners is the only real verification.
-2. **`autobahn 19.11.2` (PYSEC-2020-25)** is transitive from `kiteconnect` and is not fixed. Not silenced.
+2. **`autobahn 19.11.2` remains pinned by Zerodha's official `kiteconnect` SDK (including 5.2.2).** Two narrowly scoped advisories are documented in the Security Scanning workflow:
+   - `PYSEC-2020-25` has no compatible fixed dependency path while the SDK hard-pins Autobahn 19.11.2.
+   - `PYSEC-2026-4027` affects Autobahn WebSocket server endpoints accepting compressed client messages. AlgoDollar uses the SDK's `KiteTicker` as an outbound WebSocket client; its implementation uses `WebSocketClientProtocol` / `WebSocketClientFactory`, not the vulnerable server endpoint. This exception must be removed if the app ever hosts an Autobahn server or Zerodha relaxes the pin.
+   Every other advisory still fails CI. The exception is scoped to this verified client-only usage, not a blanket suppression.
 3. **2 npm vulnerabilities remain** (1 moderate `next`, 1 high `postcss`), both requiring a **Next 16 major upgrade**. The postcss issues are build-time and require attacker-controlled CSS, which this repository does not have. Deferred deliberately, not suppressed.
 4. **CI tests only in-memory implementations.** `SqlAlchemyLocalStateStore` is exercised against SQLite, not Postgres. `RedisOrderStore` is not exercised against real Redis at all — `InMemoryOrderStore` is used. True crash recovery is simulated by replaying persisted paper state, not by killing a process. **This is a real coverage gap, not fake coverage.**
 5. **No migration validation.** Alembic is a dependency but no migration is run in CI. — **RESOLVED 2026-09-06**: `backend/tests/test_migrations.py` (7 tests, incl. `alembic check`) + `apply_migrations`/`migration_status` in `app/database/session.py`; `create_all` dropped from boot.
@@ -241,6 +244,9 @@ Stated rather than hidden.
 7. **`docker.yml` builds the frontend with `NEXT_PUBLIC_API_URL=http://backend:8000`**, which Next inlines into the *browser* bundle where `backend` is unresolvable. Valid as a CI build check, not deployable as-is.
 8. **The live broker has never held a connection.** Everything in the Zerodha adapter remains verified by inspection and simulation only.
 
+
+
+Dependency maintenance update (2026-12-10): direct `PyJWT` and `AnyIO` pins were upgraded to the fixed versions reported by pip-audit (`2.15.0` and `4.14.2`). The Kite Connect SDK was updated to `5.2.2`; it still hard-pins Autobahn 19.11.2, so the narrow exception above remains necessary. Frontend dependency remediation remains open because the registry audit still reports critical/high findings and the lockfile has not yet been regenerated with patched versions.
 ---
 
 ## 8. Production deployment safety
