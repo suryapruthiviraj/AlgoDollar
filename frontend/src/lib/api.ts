@@ -1,4 +1,4 @@
-import axios, { AxiosInstance, InternalAxiosRequestConfig, AxiosResponse, AxiosError } from 'axios';
+import axios, { AxiosInstance, AxiosResponse, AxiosError } from 'axios';
 import type {
   EquityCurvePoint,
   PortfolioOverview,
@@ -31,34 +31,26 @@ import type {
 const api: AxiosInstance = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000',
   timeout: 30000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Auth token injection
-api.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('algodollar_token');
-      if (token && config.headers) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    }
-    return config;
-  },
-  (error: AxiosError) => Promise.reject(error),
-);
-
-// Response error handling
+// Browser authentication is carried by a server-set HttpOnly cookie. The
+// browser attaches it through withCredentials; JavaScript never reads or stores
+// the session token.
 api.interceptors.response.use(
   (response: AxiosResponse) => response,
   (error: AxiosError) => {
-    if (error.response?.status === 401) {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('algodollar_token');
-        window.location.href = '/login';
-      }
+    const url = error.config?.url ?? '';
+    if (
+      error.response?.status === 401 &&
+      !url.includes('/auth/token') &&
+      !url.includes('/auth/logout') &&
+      typeof window !== 'undefined'
+    ) {
+      window.location.href = '/login';
     }
     return Promise.reject(error);
   },
@@ -154,6 +146,23 @@ async function patch<T>(url: string, data?: unknown): Promise<T> {
   const res = await api.patch(url, convertKeys(data, toSnake));
   return unwrap<T>(res.data);
 }
+
+// ─── Authentication ────────────────────────────────────────────────────────────
+export const authApi = {
+  login: async (email: string, password: string) => {
+    const form = new URLSearchParams();
+    form.set('username', email);
+    form.set('password', password);
+    const response = await api.post('/api/v1/auth/token', form, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+    return unwrap<{ authenticated: boolean; expiresIn: number }>(response.data);
+  },
+  logout: async () => {
+    const response = await api.post('/api/v1/auth/logout');
+    return unwrap<{ authenticated: boolean; expiresIn: number }>(response.data);
+  },
+};
 
 // ─── Portfolio ────────────────────────────────────────────────────────────────
 export const portfolioApi = {
