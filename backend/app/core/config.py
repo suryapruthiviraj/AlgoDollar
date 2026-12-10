@@ -82,11 +82,21 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
         """Never start a deployed environment with the example JWT signing key."""
-        if self.app_env in {"paper", "staging", "live"} or self.trading_mode == "live":
-            placeholder = "change-me-in-production-at-least-32-chars-long"
-            if self.secret_key == placeholder or len(self.secret_key.encode("utf-8")) < 32:
+        deployed = self.app_env in {"paper", "staging", "live"} or self.trading_mode == "live"
+        if deployed:
+            normalized_secret = self.secret_key.strip().lower()
+            is_placeholder = (
+                normalized_secret.startswith(("change", "your_", "replace_", "example_"))
+                or normalized_secret == "change-me-in-production-at-least-32-chars-long"
+            )
+            if is_placeholder or len(self.secret_key.encode("utf-8")) < 32:
                 raise ValueError(
-                    "SECRET_KEY must be a unique secret of at least 32 bytes in staging/live"
+                    "SECRET_KEY must be a unique, non-placeholder secret of at least 32 bytes "
+                    "in deployed/live configurations"
+                )
+            if self.operator_user_id is None:
+                raise ValueError(
+                    "OPERATOR_USER_ID must be configured in deployed/live configurations"
                 )
         return self
 
