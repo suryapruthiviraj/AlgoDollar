@@ -246,7 +246,7 @@ Stated rather than hidden.
 
 
 
-Dependency maintenance update (2026-12-10): direct `PyJWT` and `AnyIO` pins were upgraded to the fixed versions reported by pip-audit (`2.15.0` and `4.14.2`). The Kite Connect SDK was updated to `5.2.2`; it still hard-pins Autobahn 19.11.2, so the narrow exception above remains necessary. Frontend dependency remediation remains open because the registry audit still reports critical/high findings and the lockfile has not yet been regenerated with patched versions.
+Dependency maintenance update (2026-12-10): direct `PyJWT` and `AnyIO` pins were upgraded to the fixed versions reported by pip-audit (`2.15.0` and `4.14.2`). The Kite Connect SDK was updated to `5.2.2`; it still hard-pins Autobahn 19.11.2, so the narrow exception above remains necessary. The frontend lockfile has now been regenerated in CI and committed to the hardening branch. It resolves the critical/high findings: Next.js and eslint-config-next are 16.5.1, with patched sharp, zod, source-map-js and other transitive packages. The latest generated npm audit report shows 0 high, 0 critical and 18 moderate findings. The remaining moderate findings are in the Jest/glob dependency chain; npm's suggested automatic fix would downgrade Jest to 25.0.0 (a major downgrade), so it was not applied. Revisit this chain through a deliberate Jest upgrade and regression test rather than a forced downgrade.
 ---
 
 ## 8. Production deployment safety
@@ -264,3 +264,6 @@ Dependency maintenance update (2026-12-10): direct `PyJWT` and `AnyIO` pins were
 See the run table in the phase report for the authoritative, actual GitHub Actions result. **Local green is not the acceptance criterion.**
 
 **PRODUCTION MODEL = NONE. LIVE TRADING = BLOCKED.**
+
+
+Frontend dependency audit update (2026-12-10): the CI lockfile refresh moved Next.js and eslint-config-next to 16.5.1 and regenerated `frontend/package-lock.json`. The resulting audit report is 0 high / 0 critical / 18 moderate. The remaining moderate findings are concentrated in the current Jest/glob chain and have no safe non-breaking npm-audit-fix path. The lockfile was committed to the hardening branch by the dedicated refresh workflow; the regular frontend CI must still verify the committed lockfile.
